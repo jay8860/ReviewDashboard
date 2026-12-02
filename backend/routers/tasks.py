@@ -416,8 +416,8 @@ def create_task(data: TaskCreate, db: Session = Depends(get_db)):
         task_data["allocated_date"] = date.today()
     deadline = task_data.get("deadline_date")
     if deadline is None or deadline < task_data["allocated_date"]:
-        days_match = re.search(r"\d+", task_data.get("time_given") or "")
-        days = int(days_match.group()) if days_match else 7
+        given = (task_data.get("time_given") or "").strip()
+        days = int(given) if given.isdigit() and int(given) > 0 else 7
         task_data["deadline_date"] = task_data["allocated_date"] + timedelta(days=days)
     if task_data.get("completion_date"):
         task_data["status"] = "Completed"

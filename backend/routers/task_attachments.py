@@ -68,6 +68,46 @@ async def upload_attachment(
     return _att_to_dict(att)
 
 
+@router.post("/{task_id}/image")
+async def upload_task_image(task_id: int, image: UploadFile = File(...), db: Session = Depends(get_db)):
+    """Photo upload used by the Telegram task bot (multipart field "image")."""
+    task = db.query(models.Task).filter(models.Task.id == task_id).first()
+    if not task:
+        raise HTTPException(status_code=404, detail="Task not found")
+
+    content = await image.read()
+    if not content:
+        raise HTTPException(status_code=400, detail="Empty image")
+    if len(content) > MAX_FILE_SIZE:
+        raise HTTPException(status_code=413, detail="File too large (max 25 MB)")
+
+    filename = image.filename or "photo.png"
+    ext = os.path.splitext(filename)[1].lower() or ".png"
+    mime = image.content_type if (image.content_type or "").startswith("image/") else (
+        mimetypes.guess_type(filename)[0] or "image/png"
+    )
+    stored_name = f"{uuid.uuid4().hex}{ext}"
+    dest = os.path.join(UPLOAD_DIR, stored_name)
+    with open(dest, "wb") as f:
+        f.write(content)
+
+    att = models.TaskAttachment(
+        task_id=task_id,
+        original_filename=filename,
+        stored_filename=stored_name,
+        file_path=dest,
+        mime_type=mime,
+        file_extension=ext.lstrip("."),
+        file_size=len(content),
+        source="telegram",
+    )
+    db.add(att)
+    db.commit()
+    db.refresh(att)
+    logger.info("Bot image saved task=%s att=%s size=%s", task_id, att.id, len(content))
+    return {**_att_to_dict(att), "image_url": f"/api/tasks/{task_id}/attachments/{att.id}/download"}
+
+
 @router.get("/{task_id}/attachments/{att_id}/download")
 def download_attachment(task_id: int, att_id: int, db: Session = Depends(get_db)):
     att = db.query(models.TaskAttachment).filter(
