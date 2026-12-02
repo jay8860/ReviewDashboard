@@ -222,7 +222,9 @@ def generate_task_number(db: Session, assigned_agency: Optional[str], department
 
 
 def task_to_dict(t: models.Task) -> dict:
-    att_count = len(t.attachments) if hasattr(t, 'attachments') and t.attachments is not None else 0
+    atts = (t.attachments or []) if hasattr(t, 'attachments') and t.attachments is not None else []
+    att_count = len(atts)
+    first_img = next((a for a in atts if (a.mime_type or '').startswith('image/')), None)
     return {
         "id": t.id,
         "task_number": t.task_number,
@@ -246,6 +248,8 @@ def task_to_dict(t: models.Task) -> dict:
         "assigned_employee_display_username": t.assigned_employee.display_username if t.assigned_employee else None,
         "created_at": str(t.created_at),
         "attachment_count": att_count,
+        "first_image_id": first_img.id if first_img else None,
+        "first_image_mime_type": first_img.mime_type if first_img else None,
     }
 
 

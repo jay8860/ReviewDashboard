@@ -705,6 +705,7 @@ const TaskTable = ({
     const [savingCells, setSavingCells] = useState({});
     const [scheduleTask, setScheduleTask] = useState(null);
     const [attachmentTask, setAttachmentTask] = useState(null);
+    const [rowPreview, setRowPreview] = useState(null); // { taskId, attId }
     const calendarRef = useRef(null);
     const stenoRef = useRef(null);
     const scheduleRef = useRef(null);
@@ -873,6 +874,7 @@ const TaskTable = ({
                         <ColHeader label="S.No" className="w-12" />
                         <ColHeader label="Task #" sortKey="task_number" currentSort={sort} onSort={handleSort} className="w-24" />
                         <ColHeader label="Due In" sortKey="deadline_date" currentSort={sort} onSort={handleSort} className="w-20" />
+                        <th className="px-2 py-3 w-14 text-xs font-black uppercase tracking-widest text-slate-400"></th>
                         <ColHeader label="Task / Description" sortKey="description" currentSort={sort} onSort={handleSort} className="min-w-[360px]" />
                         <ColHeader label="Comments" className="min-w-[380px] w-[380px]" />
                         <ColHeader label="Assigned" sortKey="assigned_agency" currentSort={sort} onSort={handleSort} className="w-32" />
@@ -939,6 +941,23 @@ const TaskTable = ({
                                 {/* Due In */}
                                 <td className="px-3 py-3">
                                     <DueInBadge deadline={task.deadline_date} completion_date={task.completion_date} status={task.status} />
+                                </td>
+
+                                {/* Photo thumbnail */}
+                                <td className="px-2 py-3 w-14 align-middle">
+                                    {task.first_image_id ? (
+                                        <button
+                                            onClick={() => setRowPreview({ taskId: task.id, attId: task.first_image_id })}
+                                            className="block w-10 h-10 rounded-lg overflow-hidden border border-slate-200 dark:border-white/10 hover:border-indigo-400 transition-all shadow-sm hover:shadow-md focus:outline-none"
+                                        >
+                                            <img
+                                                src={api.getTaskAttachmentDownloadUrl(task.id, task.first_image_id)}
+                                                alt="photo"
+                                                className="w-full h-full object-cover"
+                                                loading="lazy"
+                                            />
+                                        </button>
+                                    ) : null}
                                 </td>
 
                                 {/* Task Description */}
@@ -1314,6 +1333,28 @@ const TaskTable = ({
                 task={attachmentTask}
                 onClose={() => setAttachmentTask(null)}
             />
+        )}
+
+        {/* Row Photo Lightbox */}
+        {rowPreview && (
+            <div
+                className="fixed inset-0 z-[400] flex items-center justify-center bg-black/70"
+                onClick={() => setRowPreview(null)}
+            >
+                <div className="relative max-w-3xl max-h-[90vh] rounded-xl overflow-hidden shadow-2xl" onClick={e => e.stopPropagation()}>
+                    <img
+                        src={api.getTaskAttachmentDownloadUrl(rowPreview.taskId, rowPreview.attId)}
+                        alt="Task photo"
+                        className="max-w-full max-h-[85vh] object-contain"
+                    />
+                    <button
+                        onClick={() => setRowPreview(null)}
+                        className="absolute top-2 right-2 p-1 rounded-full bg-black/50 text-white hover:bg-black/80 transition-colors"
+                    >
+                        <X size={16} />
+                    </button>
+                </div>
+            </div>
         )}
         </>
     );
