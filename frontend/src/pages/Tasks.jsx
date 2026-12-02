@@ -44,7 +44,16 @@ const StatPill = ({ icon: Icon, label, value, color, active = false, onClick }) 
     );
 };
 
-const STATUS_OPTIONS = ['Pending', 'Completed', 'Overdue'];
+const STATUS_OPTIONS = ['Pending', 'Completed', 'Overdue', 'Closed'];
+
+const CLOSURE_REASON_PRESETS = [
+    'Not feasible as per rules',
+    'Payment not applicable',
+    'Policy constraint',
+    'Already resolved',
+    'Transferred to another department',
+    'Dropped / Not relevant',
+];
 const PRIORITY_OPTIONS = ['Low', 'Normal', 'High', 'Critical'];
 const PAGE_SIZE = 50;
 
@@ -78,7 +87,7 @@ const TaskModal = ({ isOpen, onClose, onSave, departments = [], employees = [], 
         // auto-filled / advanced
         task_number: '', allocated_date: todayStr, time_given: '7 days',
         completion_date: '', steno_comment: '', status: 'Pending', priority: 'Normal',
-        remarks: '', department_id: '', assigned_employee_id: '', is_pinned: false, is_today: false,
+        remarks: '', closure_reason: '', department_id: '', assigned_employee_id: '', is_pinned: false, is_today: false,
     };
     const [form, setForm] = useState(blank);
     const [showAdvanced, setShowAdvanced] = useState(false);
@@ -103,6 +112,7 @@ const TaskModal = ({ isOpen, onClose, onSave, departments = [], employees = [], 
                 assigned_employee_id: initial.assigned_employee_id || '',
                 is_pinned: initial.is_pinned || false,
                 is_today: initial.is_today || false,
+                closure_reason: initial.closure_reason || '',
             });
             setShowAdvanced(false);
         } else {
@@ -231,6 +241,23 @@ const TaskModal = ({ isOpen, onClose, onSave, departments = [], employees = [], 
                                             </select>
                                         </div>
                                     </div>
+
+                                    {form.status === 'Closed' && (
+                                        <div className="p-4 rounded-2xl bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-white/10 space-y-3">
+                                            <label className={labelCls + ' text-slate-500'}>Closure Reason <span className="text-rose-400">*</span></label>
+                                            <div className="flex flex-wrap gap-2 mb-2">
+                                                {CLOSURE_REASON_PRESETS.map(preset => (
+                                                    <button key={preset} type="button"
+                                                        onClick={() => setForm(p => ({ ...p, closure_reason: preset }))}
+                                                        className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${form.closure_reason === preset ? 'bg-slate-700 text-white border-slate-700 dark:bg-slate-300 dark:text-slate-900 dark:border-slate-300' : 'bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-600 hover:border-slate-500'}`}>
+                                                        {preset}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                            <input value={form.closure_reason} onChange={f('closure_reason')}
+                                                className={inputCls} placeholder="Or type a custom reason..." />
+                                        </div>
+                                    )}
 
                                     <div>
                                         <label className={labelCls}>Steno / Follow-up Note</label>
@@ -761,6 +788,7 @@ const Tasks = ({ user, onLogout }) => {
             'Status': t.status,
             'Priority': t.priority,
             'Completion Date': t.completion_date,
+            'Closure Reason': t.closure_reason || '',
             'Remarks': t.remarks,
         }));
         const ws = XLSX.utils.json_to_sheet(rows);
@@ -775,6 +803,7 @@ const Tasks = ({ user, onLogout }) => {
             import('jspdf-autotable'),
         ]);
         const getDueText = (task) => {
+            if (task.status === 'Closed') return 'Closed';
             if (task.completion_date || task.status === 'Completed') return 'Done';
             if (!task.deadline_date) return '-';
             const today = new Date();

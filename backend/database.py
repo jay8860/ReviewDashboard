@@ -94,6 +94,7 @@ def apply_non_destructive_migrations():
             ("assigned_employee_id", "INTEGER"),
             ("created_at", "TIMESTAMP DEFAULT CURRENT_TIMESTAMP"),
             ("updated_at", "TIMESTAMP DEFAULT CURRENT_TIMESTAMP"),
+            ("closure_reason", "TEXT"),
         ],
         "review_sessions": [
             ("summary", "TEXT"),

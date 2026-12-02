@@ -26,6 +26,7 @@ class TaskCreate(BaseModel):
     is_today: Optional[bool] = False
     steno_comment: Optional[str] = Field(None, max_length=10000)
     remarks: Optional[str] = Field(None, max_length=5000)
+    closure_reason: Optional[str] = Field(None, max_length=1000)
     department_id: Optional[int] = None
     assigned_employee_id: Optional[int] = None
 
@@ -44,6 +45,7 @@ class TaskUpdate(BaseModel):
     is_today: Optional[bool] = None
     steno_comment: Optional[str] = Field(None, max_length=10000)
     remarks: Optional[str] = Field(None, max_length=5000)
+    closure_reason: Optional[str] = Field(None, max_length=1000)
     department_id: Optional[int] = None
     assigned_employee_id: Optional[int] = None
 
@@ -62,6 +64,8 @@ def _normalize_task_status(value: Optional[str]) -> Optional[str]:
         return "Completed"
     if text in {"overdue"}:
         return "Overdue"
+    if text in {"closed", "close", "not feasible", "dropped"}:
+        return "Closed"
     if text in {"pending", ""}:
         return "Pending"
     return "Pending"
@@ -232,6 +236,7 @@ def task_to_dict(t: models.Task) -> dict:
         "is_today": t.is_today or False,
         "steno_comment": t.steno_comment,
         "remarks": t.remarks,
+        "closure_reason": t.closure_reason,
         "department_id": t.department_id,
         "source": t.source,
         "assigned_employee_id": t.assigned_employee_id,
@@ -255,7 +260,8 @@ def _sync_task_statuses(db: Session) -> None:
     pending_to_overdue = db.query(models.Task).filter(
         models.Task.deadline_date < today,
         models.Task.status == "Pending",
-        models.Task.completion_date == None
+        models.Task.completion_date == None,
+        models.Task.status != "Closed"
     ).update({"status": "Overdue"}, synchronize_session=False)
     if pending_to_overdue:
         changed = True
@@ -439,9 +445,13 @@ def bulk_update(data: BulkUpdateRequest, db: Session = Depends(get_db)):
 
             # Keep completion and status consistent.
             if item.get("completion_date") not in (None, "", "null", "None"):
-                task.status = "Completed"
+                if task.status not in {"Completed", "Closed"}:
+                    task.status = "Completed"
             elif item.get("status") in {"Pending", "Overdue"}:
                 task.completion_date = None
+                task.closure_reason = None
+            elif item.get("status") == "Closed" and not task.completion_date:
+                task.completion_date = str(date.today())
 
             updated.append(task_id)
 
@@ -473,11 +483,12 @@ def update_task(task_id: int, data: TaskUpdate, db: Session = Depends(get_db)):
         setattr(task, k, v)
 
     # Keep completion_date and status consistent in both directions.
-    if payload.get("status") == "Completed":
+    if payload.get("status") in {"Completed", "Closed"}:
         if not task.completion_date:
             task.completion_date = str(date.today())
     elif "status" in payload and payload.get("status") in {"Pending", "Overdue"}:
         task.completion_date = None
+        task.closure_reason = None
     elif "completion_date" in payload and payload.get("completion_date") is None and task.status == "Completed":
         task.status = "Pending"
 

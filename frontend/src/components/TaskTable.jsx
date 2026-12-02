@@ -18,6 +18,9 @@ const WhatsAppIcon = () => (
 
 // ── Due In Badge ───────────────────────────────────────────────────────────────
 const DueInBadge = ({ deadline, completion_date, status }) => {
+    if (status === 'Closed') {
+        return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-slate-200 text-slate-500 dark:bg-slate-700 dark:text-slate-400">Closed</span>;
+    }
     if (completion_date || status === 'Completed') {
         return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700">Done</span>;
     }
@@ -883,7 +886,7 @@ const TaskTable = ({
                         }
 
                         const isSelected = selectedIds.includes(task.id);
-                        const isCompleted = task.status === 'Completed' || !!task.completion_date;
+                        const isCompleted = task.status === 'Completed' || task.status === 'Closed' || !!task.completion_date;
                         const isPinned = task.is_pinned;
                         const isToday = task.is_today;
                         const isImportant = task.priority === 'High' || task.priority === 'Critical';

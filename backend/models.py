@@ -12,6 +12,7 @@ class TaskStatus(str, enum.Enum):
     in_progress = "In Progress"
     completed = "Completed"
     overdue = "Overdue"
+    closed = "Closed"
 
 class TaskPriority(str, enum.Enum):
     low = "Low"
@@ -204,6 +205,7 @@ class Task(Base):
     is_today = Column(Boolean, default=False)          # Flagged as today's task
     steno_comment = Column(Text, nullable=True)        # Steno / secretary comment
     remarks = Column(Text, nullable=True)
+    closure_reason = Column(Text, nullable=True)       # Reason when status = Closed
     # Link to department
     department_id = Column(Integer, ForeignKey("departments.id"), nullable=True)
     # Source tracking
