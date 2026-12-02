@@ -74,16 +74,36 @@ const DeadlinePicker = ({ value, onSave, onClose }) => {
 
 // ── Steno Comment Popup ────────────────────────────────────────────────────────
 const StenoPopup = ({ value, onSave, onClose }) => {
-    const [text, setText] = useState(value || '');
+    const [newEntry, setNewEntry] = useState('');
+    const today = new Date();
+    const dateLabel = today.getDate() + ' ' + today.toLocaleString('en-IN', { month: 'short' }) + ' ' + today.getFullYear();
+
+    const handleSave = () => {
+        const trimmed = newEntry.trim();
+        if (!trimmed) return;
+        const stamped = `${dateLabel} — ${trimmed}`;
+        const combined = value ? `${value}\n${stamped}` : stamped;
+        onSave(combined);
+        onClose();
+    };
+
     return (
-        <div className="absolute z-50 bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 rounded-2xl shadow-2xl p-4 w-72">
-            <p className="text-xs font-black uppercase tracking-widest text-slate-400 mb-3">Steno / Follow-up Comment</p>
-            <textarea value={text} onChange={e => setText(e.target.value)} rows={4}
-                placeholder="Add follow-up note..."
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-700 text-slate-800 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 resize-none mb-3" />
+        <div className="absolute z-50 bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 rounded-2xl shadow-2xl p-4 w-80">
+            <p className="text-xs font-black uppercase tracking-widest text-slate-400 mb-2">Follow-up Update</p>
+            {value && (
+                <div className="max-h-28 overflow-y-auto text-xs text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-700/50 rounded-xl p-2 mb-3 whitespace-pre-wrap leading-relaxed border border-slate-100 dark:border-white/5">
+                    {value}
+                </div>
+            )}
+            <p className="text-[10px] text-indigo-500 font-semibold mb-1">{dateLabel}</p>
+            <textarea value={newEntry} onChange={e => setNewEntry(e.target.value)} rows={3}
+                placeholder="Add today's update..."
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-700 text-slate-800 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 resize-none mb-3"
+                autoFocus
+            />
             <div className="flex gap-2">
-                <button onClick={onClose} className="flex-1 py-2 text-xs rounded-xl border border-slate-200 dark:border-white/10 text-slate-500 hover:bg-slate-50">Cancel</button>
-                <button onClick={() => { onSave(text); onClose(); }} className="flex-1 py-2 text-xs rounded-xl bg-indigo-700 text-white font-bold hover:bg-indigo-800">Save</button>
+                <button onClick={onClose} className="flex-1 py-2 text-xs rounded-xl border border-slate-200 dark:border-white/10 text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-700">Cancel</button>
+                <button onClick={handleSave} disabled={!newEntry.trim()} className="flex-1 py-2 text-xs rounded-xl bg-indigo-700 text-white font-bold hover:bg-indigo-800 disabled:opacity-40">Save</button>
             </div>
         </div>
     );

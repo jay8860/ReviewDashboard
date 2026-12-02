@@ -411,6 +411,7 @@ const Tasks = ({ user, onLogout }) => {
     const [noCommentsOnly, setNoCommentsOnly] = useState(false);
     const [filterHasAttachments, setFilterHasAttachments] = useState(false);
     const [provisionalOnly, setProvisionalOnly] = useState(false);
+    const [followUpOnly, setFollowUpOnly] = useState(false);
     const [currentPage, setCurrentPage] = useState(1);
 
     // Tabs: all | today | important
@@ -478,7 +479,7 @@ const Tasks = ({ user, onLogout }) => {
     useEffect(() => {
         setCurrentPage(1);
         setSelectedIds([]);
-    }, [filterStatus, filterDept, filterAgency, sortBy, sortDir, tab, search, noCommentsOnly, filterHasAttachments, provisionalOnly]);
+    }, [filterStatus, filterDept, filterAgency, sortBy, sortDir, tab, search, noCommentsOnly, filterHasAttachments, provisionalOnly, followUpOnly]);
 
     useEffect(() => {
         const digest = JSON.stringify({
@@ -572,8 +573,16 @@ const Tasks = ({ user, onLogout }) => {
         let result = tasks;
         if (provisionalOnly) result = result.filter((t) => t.status === 'Provisional Complete');
         if (noCommentsOnly) result = result.filter((task) => !hasTaskComment(task));
+        if (followUpOnly) {
+            const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
+            result = result.filter((t) => {
+                if (!t.steno_comment) return false;
+                if (!t.steno_comment_updated_at) return true;
+                return new Date(t.steno_comment_updated_at).getTime() < cutoff;
+            });
+        }
         return result;
-    }, [tasks, noCommentsOnly, provisionalOnly]);
+    }, [tasks, noCommentsOnly, provisionalOnly, followUpOnly]);
 
     const totalPages = Math.max(1, Math.ceil((displayedTasks.length || 0) / PAGE_SIZE));
     const pagedTasks = useMemo(() => {
@@ -1030,6 +1039,18 @@ const Tasks = ({ user, onLogout }) => {
                         title="Show latest allocated tasks first"
                     >
                         Latest
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setFollowUpOnly((prev) => !prev)}
+                        className={`px-4 py-2.5 rounded-full text-sm font-bold transition-colors ${
+                            followUpOnly
+                                ? 'bg-orange-100 text-orange-700'
+                                : 'bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-orange-50 hover:text-orange-600'
+                        }`}
+                        title="Show tasks with comments not updated in the last 7 days"
+                    >
+                        Follow-up
                     </button>
                     <button
                         type="button"

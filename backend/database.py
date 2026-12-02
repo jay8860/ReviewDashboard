@@ -88,6 +88,7 @@ def apply_non_destructive_migrations():
             ("is_pinned", "BOOLEAN DEFAULT FALSE"),
             ("is_today", "BOOLEAN DEFAULT FALSE"),
             ("steno_comment", "TEXT"),
+            ("steno_comment_updated_at", "TIMESTAMP"),
             ("remarks", "TEXT"),
             ("department_id", "INTEGER"),
             ("source", "VARCHAR(50) DEFAULT 'manual'"),

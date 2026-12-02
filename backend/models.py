@@ -205,6 +205,7 @@ class Task(Base):
     is_pinned = Column(Boolean, default=False)         # Pinned to today
     is_today = Column(Boolean, default=False)          # Flagged as today's task
     steno_comment = Column(Text, nullable=True)        # Steno / secretary comment
+    steno_comment_updated_at = Column(DateTime(timezone=True), nullable=True)
     remarks = Column(Text, nullable=True)
     closure_reason = Column(Text, nullable=True)       # Reason when status = Closed
     # Link to department

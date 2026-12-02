@@ -224,7 +224,7 @@ def generate_task_number(db: Session, assigned_agency: Optional[str], department
 def task_to_dict(t: models.Task) -> dict:
     atts = (t.attachments or []) if hasattr(t, 'attachments') and t.attachments is not None else []
     att_count = len(atts)
-    first_img = next((a for a in atts if (a.mime_type or '').startswith('image/')), None)
+    first_img = next((a for a in atts if (a.mime_type or '').startswith('image/') and a.source == 'telegram'), None)
     return {
         "id": t.id,
         "task_number": t.task_number,
@@ -250,6 +250,7 @@ def task_to_dict(t: models.Task) -> dict:
         "attachment_count": att_count,
         "first_image_id": first_img.id if first_img else None,
         "first_image_mime_type": first_img.mime_type if first_img else None,
+        "steno_comment_updated_at": t.steno_comment_updated_at.isoformat() if t.steno_comment_updated_at else None,
     }
 
 
@@ -485,8 +486,12 @@ def update_task(task_id: int, data: TaskUpdate, db: Session = Depends(get_db)):
         if payload["completion_date"] in ("", None):
             payload["completion_date"] = None
 
+    old_steno = task.steno_comment
     for k, v in payload.items():
         setattr(task, k, v)
+
+    if "steno_comment" in payload and payload["steno_comment"] != old_steno:
+        task.steno_comment_updated_at = datetime.utcnow()
 
     # Keep completion_date and status consistent in both directions.
     if payload.get("status") in {"Completed", "Closed"}:
