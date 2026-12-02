@@ -442,3 +442,43 @@ class PlannerSettings(Base):
     last_ics_sync_at = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+# ─── Gram Panchayat Visit Coverage ────────────────────────────────────────────
+# Master list + dated field visit marks used by the Field Visits coverage map
+
+class GramPanchayat(Base):
+    __tablename__ = "gram_panchayats"
+    __table_args__ = (
+        UniqueConstraint("district", "block", "name", name="uq_gram_panchayats_district_block_name"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    district = Column(String, nullable=False, default="Dantewada", index=True)
+    block = Column(String, nullable=False, index=True)
+    name = Column(String, nullable=False, index=True)
+    sample_villages = Column(Text, nullable=True)
+    village_count = Column(Integer, default=0)
+    latitude = Column(Float, nullable=True)
+    longitude = Column(Float, nullable=True)
+    map_x = Column(Float, nullable=True)
+    map_y = Column(Float, nullable=True)
+    is_active = Column(Boolean, default=True, index=True)
+    created_at = Column(DateTime, server_default=func.now())
+    updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now())
+
+    visit_records = relationship("FieldVisitGPVisit", back_populates="gram_panchayat", cascade="all, delete-orphan")
+
+
+class FieldVisitGPVisit(Base):
+    __tablename__ = "field_visit_gp_visits"
+
+    id = Column(Integer, primary_key=True, index=True)
+    gp_id = Column(Integer, ForeignKey("gram_panchayats.id"), nullable=False, index=True)
+    visited_on = Column(Date, nullable=False, index=True)
+    visit_type = Column(String, default="exact")       # exact | legacy
+    notes = Column(Text, nullable=True)
+    source = Column(String, default="manual")
+    created_at = Column(DateTime, server_default=func.now())
+
+    gram_panchayat = relationship("GramPanchayat", back_populates="visit_records")
