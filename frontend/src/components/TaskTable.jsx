@@ -109,8 +109,8 @@ const StenoPopup = ({ value, onSave, onClose }) => {
     );
 };
 
-// ── Attachment Viewer Modal ────────────────────────────────────────────────────
-const AttachmentViewerModal = ({ task, onClose }) => {
+// ── Attachment Viewer Popover ─────────────────────────────────────────────────
+const AttachmentViewerModal = ({ task, anchorRect, onClose }) => {
     const [attachments, setAttachments] = useState([]);
     const [loading, setLoading] = useState(true);
     const [uploading, setUploading] = useState(false);
@@ -162,96 +162,129 @@ const AttachmentViewerModal = ({ task, onClose }) => {
 
     if (!task) return null;
 
+    // Smart popover position: open below (or above if no room) the anchor button
+    const panelW = 420;
+    const panelMaxH = 480;
+    let posStyle = {};
+    if (anchorRect) {
+        const spaceBelow = window.innerHeight - anchorRect.bottom;
+        const spaceAbove = anchorRect.top;
+        // right-align to button, but clamp within viewport
+        let right = Math.max(8, window.innerWidth - anchorRect.right);
+        if (window.innerWidth - right - panelW < 8) right = Math.max(8, window.innerWidth - panelW - 8);
+        if (spaceBelow >= 300 || spaceBelow >= spaceAbove) {
+            posStyle = { top: anchorRect.bottom + 6, right };
+        } else {
+            posStyle = { bottom: window.innerHeight - anchorRect.top + 6, right };
+        }
+    } else {
+        posStyle = { top: '50%', left: '50%', transform: 'translate(-50%,-50%)' };
+    }
+
     return (
-        <div className="fixed inset-0 z-[300] flex items-center justify-center bg-black/50 p-4" onClick={onClose}>
-            <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col" onClick={e => e.stopPropagation()}>
-                {/* Header */}
-                <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 dark:border-white/10">
-                    <div>
-                        <p className="text-xs font-black uppercase tracking-widest text-slate-400 mb-0.5">Attachments</p>
-                        <p className="text-sm font-bold text-slate-700 dark:text-slate-200 truncate max-w-xs">{task.task_number} — {task.description || 'Task'}</p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                        <button
-                            type="button"
-                            onClick={() => fileInputRef.current?.click()}
-                            disabled={uploading}
-                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-700 text-white text-xs font-bold hover:bg-indigo-800 disabled:opacity-60 transition-colors"
-                        >
-                            <Upload size={13} />
-                            {uploading ? 'Uploading…' : 'Upload'}
-                        </button>
-                        <input ref={fileInputRef} type="file" className="hidden" onChange={handleUpload} />
-                        <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-white/10 text-slate-400 transition-colors">
-                            <X size={16} />
-                        </button>
-                    </div>
+        <>
+        {/* Lightweight transparent backdrop to catch outside clicks */}
+        <div className="fixed inset-0 z-[290]" onClick={onClose} />
+        <div
+            className="fixed z-[300] bg-white dark:bg-slate-800 rounded-2xl shadow-2xl flex flex-col border border-slate-200 dark:border-white/10 overflow-hidden"
+            style={{ width: panelW, maxHeight: panelMaxH, ...posStyle }}
+            onClick={e => e.stopPropagation()}
+        >
+            {/* Header */}
+            <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-white/10 shrink-0">
+                <div className="min-w-0 flex-1 mr-2">
+                    <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Attachments</p>
+                    <p className="text-xs font-bold text-slate-700 dark:text-slate-200 truncate">{task.task_number} — {task.description || 'Task'}</p>
                 </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        disabled={uploading}
+                        className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-700 text-white text-xs font-bold hover:bg-indigo-800 disabled:opacity-60 transition-colors"
+                    >
+                        <Upload size={12} />
+                        {uploading ? 'Uploading…' : 'Upload'}
+                    </button>
+                    <input ref={fileInputRef} type="file" className="hidden" onChange={handleUpload} />
+                    <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-white/10 text-slate-400 transition-colors">
+                        <X size={15} />
+                    </button>
+                </div>
+            </div>
 
-                {/* Image preview */}
-                {previewAtt && isImage(previewAtt) && (
-                    <div className="relative bg-slate-900 flex items-center justify-center" style={{ maxHeight: 320 }}>
-                        <img
-                            src={api.getTaskAttachmentDownloadUrl(task.id, previewAtt.id)}
-                            alt={previewAtt.original_filename}
-                            className="max-h-80 object-contain"
-                        />
-                        <a
-                            href={api.getTaskAttachmentDownloadUrl(task.id, previewAtt.id)}
-                            download={previewAtt.original_filename}
-                            className="absolute top-3 right-3 flex items-center gap-1.5 px-3 py-1.5 bg-indigo-700 text-white text-xs font-bold rounded-lg hover:bg-indigo-800 transition-colors"
-                        >
-                            <Download size={13} /> Download
-                        </a>
-                    </div>
-                )}
+            {/* Inline image preview */}
+            {previewAtt && isImage(previewAtt) && (
+                <div className="relative bg-slate-900 flex items-center justify-center shrink-0" style={{ maxHeight: 200 }}>
+                    <img
+                        src={api.getTaskAttachmentDownloadUrl(task.id, previewAtt.id)}
+                        alt={previewAtt.original_filename}
+                        className="max-h-48 w-full object-contain"
+                    />
+                    <a
+                        href={api.getTaskAttachmentDownloadUrl(task.id, previewAtt.id)}
+                        download={previewAtt.original_filename}
+                        className="absolute top-2 right-2 flex items-center gap-1 px-2 py-1 bg-indigo-700 text-white text-xs font-bold rounded-lg hover:bg-indigo-800"
+                    >
+                        <Download size={11} /> Download
+                    </a>
+                </div>
+            )}
 
-                {/* List */}
-                <div className="overflow-y-auto flex-1 p-4 space-y-2">
-                    {loading ? (
-                        <div className="text-center py-10 text-slate-400 text-sm">Loading…</div>
-                    ) : attachments.length === 0 ? (
-                        <div className="text-center py-10 text-slate-300 text-sm">No attachments yet. Upload one above.</div>
-                    ) : attachments.map(att => (
-                        <div key={att.id} className="flex items-center gap-3 p-3 rounded-xl border border-slate-100 dark:border-white/10 hover:bg-slate-50 dark:hover:bg-white/5 transition-colors group">
-                            <Paperclip size={15} className="text-slate-400 shrink-0" />
+            {/* List */}
+            <div className="overflow-y-auto flex-1 p-3 space-y-1.5">
+                {loading ? (
+                    <div className="text-center py-8 text-slate-400 text-xs">Loading…</div>
+                ) : attachments.length === 0 ? (
+                    <div className="text-center py-8 text-slate-300 text-xs">No attachments yet.</div>
+                ) : attachments.map(att => (
+                    <div key={att.id} className="group">
+                        <div className="flex items-center gap-2 p-2.5 rounded-xl border border-slate-100 dark:border-white/10 hover:bg-slate-50 dark:hover:bg-white/5 transition-colors">
+                            {isImage(att) ? (
+                                <button
+                                    type="button"
+                                    onClick={() => setPreviewAtt(previewAtt?.id === att.id ? null : att)}
+                                    className="shrink-0 w-10 h-10 rounded-lg overflow-hidden border border-slate-200 dark:border-white/10 hover:border-indigo-400 transition-all"
+                                    title="Preview"
+                                >
+                                    <img
+                                        src={api.getTaskAttachmentDownloadUrl(task.id, att.id)}
+                                        alt={att.original_filename}
+                                        className="w-full h-full object-cover"
+                                        loading="lazy"
+                                    />
+                                </button>
+                            ) : (
+                                <Paperclip size={14} className="text-slate-400 shrink-0" />
+                            )}
                             <div className="flex-1 min-w-0">
                                 <p className="text-xs font-semibold text-slate-700 dark:text-slate-200 truncate">{att.original_filename}</p>
-                                <p className="text-xs text-slate-400">{att.source === 'telegram' ? '📱 Telegram' : '🌐 Portal'} · {att.file_size ? `${(att.file_size / 1024).toFixed(1)} KB` : ''}</p>
+                                <p className="text-[10px] text-slate-400">{att.source === 'telegram' ? '📱 Telegram' : '🌐 Portal'}{att.file_size ? ` · ${(att.file_size / 1024).toFixed(1)} KB` : ''}</p>
                             </div>
                             <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                {isImage(att) && (
-                                    <button
-                                        type="button"
-                                        onClick={() => setPreviewAtt(previewAtt?.id === att.id ? null : att)}
-                                        className="p-1.5 rounded-lg hover:bg-indigo-50 dark:hover:bg-indigo-500/10 text-slate-400 hover:text-indigo-600 transition-colors"
-                                        title="Preview"
-                                    >
-                                        <Eye size={13} />
-                                    </button>
-                                )}
                                 <a
                                     href={api.getTaskAttachmentDownloadUrl(task.id, att.id)}
                                     download={att.original_filename}
-                                    className="p-1.5 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-500/10 text-slate-400 hover:text-emerald-600 transition-colors"
+                                    className="p-1 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-500/10 text-slate-400 hover:text-emerald-600 transition-colors"
                                     title="Download"
                                 >
-                                    <Download size={13} />
+                                    <Download size={12} />
                                 </a>
                                 <button
                                     type="button"
                                     onClick={() => handleDelete(att)}
-                                    className="p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-500/10 text-slate-400 hover:text-red-500 transition-colors"
+                                    className="p-1 rounded-lg hover:bg-red-50 dark:hover:bg-red-500/10 text-slate-400 hover:text-red-500 transition-colors"
                                     title="Delete"
                                 >
-                                    <Trash2 size={13} />
+                                    <Trash2 size={12} />
                                 </button>
                             </div>
                         </div>
-                    ))}
-                </div>
+                    </div>
+                ))}
             </div>
         </div>
+        </>
     );
 };
 
@@ -725,6 +758,7 @@ const TaskTable = ({
     const [savingCells, setSavingCells] = useState({});
     const [scheduleTask, setScheduleTask] = useState(null);
     const [attachmentTask, setAttachmentTask] = useState(null);
+    const [attachmentRect, setAttachmentRect] = useState(null);
     const [rowPreview, setRowPreview] = useState(null); // { taskId, attId }
     const calendarRef = useRef(null);
     const stenoRef = useRef(null);
@@ -1172,7 +1206,7 @@ const TaskTable = ({
                                 <td className="px-3 py-3">
                                     <button
                                         type="button"
-                                        onClick={() => setAttachmentTask(task)}
+                                        onClick={(e) => { setAttachmentTask(task); setAttachmentRect(e.currentTarget.getBoundingClientRect()); }}
                                         title={`Attachments (${task.attachment_count || 0})`}
                                         className={`flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold transition-colors ${(task.attachment_count || 0) > 0 ? 'bg-indigo-50 text-indigo-600 hover:bg-indigo-100 dark:bg-indigo-500/10 dark:hover:bg-indigo-500/20' : 'text-slate-300 hover:text-slate-500 hover:bg-slate-50 dark:hover:bg-white/5'}`}
                                     >
@@ -1347,11 +1381,12 @@ const TaskTable = ({
 
         </div>
 
-        {/* Attachment Viewer Modal */}
+        {/* Attachment Viewer Popover */}
         {attachmentTask && (
             <AttachmentViewerModal
                 task={attachmentTask}
-                onClose={() => setAttachmentTask(null)}
+                anchorRect={attachmentRect}
+                onClose={() => { setAttachmentTask(null); setAttachmentRect(null); }}
             />
         )}
 
