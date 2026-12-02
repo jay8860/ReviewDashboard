@@ -102,7 +102,11 @@ def get_task_analytics(db: Session = Depends(get_db)):
     today = date.today()
     tasks = (
         db.query(models.Task)
-        .options(joinedload(models.Task.assigned_employee))
+        .options(
+            joinedload(models.Task.assigned_employee),
+            joinedload(models.Task.secondary_assigned_employee),
+            joinedload(models.Task.tertiary_assigned_employee),
+        )
         .all()
     )
 
@@ -126,18 +130,33 @@ def get_task_analytics(db: Session = Depends(get_db)):
 
     for task in tasks:
         bucket = _task_bucket(task, today)
-        agency = _effective_agency(task)
-        agency_group_key = _agency_key(agency) or "unassigned"
-        label, label_priority = _pick_group_label(task, agency_group_key)
 
-        if (
-            agency_group_key not in agency_label_priority
-            or label_priority < agency_label_priority[agency_group_key]
-        ):
-            agency_label_priority[agency_group_key] = label_priority
-            agency_labels[agency_group_key] = label
+        # A task is credited to every assignee (primary + up to two more).
+        groups = []
+        primary_agency = _effective_agency(task)
+        primary_key = _agency_key(primary_agency) or "unassigned"
+        primary_label, primary_priority = _pick_group_label(task, primary_key)
+        groups.append((primary_key, primary_label, primary_priority, primary_agency))
+        seen_keys = {primary_key}
+        for extra in (task.secondary_assigned_employee, task.tertiary_assigned_employee):
+            if not extra:
+                continue
+            extra_label = _canonical_text(extra.display_username) or _canonical_text(extra.name)
+            extra_key = _agency_key(extra_label) if extra_label else None
+            if not extra_key or extra_key in seen_keys:
+                continue
+            seen_keys.add(extra_key)
+            groups.append((extra_key, extra_label, 0, extra_label))
 
-        agency_label = agency_labels.get(agency_group_key, agency)
+        group_labels = []
+        for group_key, label, label_priority, fallback in groups:
+            if (
+                group_key not in agency_label_priority
+                or label_priority < agency_label_priority[group_key]
+            ):
+                agency_label_priority[group_key] = label_priority
+                agency_labels[group_key] = label
+            group_labels.append(agency_labels.get(group_key, fallback))
 
         summary["total"] += 1
         if bucket == "Completed":
@@ -149,44 +168,46 @@ def get_task_analytics(db: Session = Depends(get_db)):
         else:
             summary["pending"] += 1
 
-        perf = agency_perf[agency_group_key]
-        perf["agency"] = agency_label
-        perf["total"] += 1
+        start_date = task.allocated_date or (task.created_at.date() if task.created_at else None)
+        completion_date = None
         if bucket == "Completed":
-            perf["completed"] += 1
-        elif bucket == "Overdue":
-            perf["overdue"] += 1
-        elif bucket == "In Progress":
-            perf["in_progress"] += 1
-        else:
-            perf["pending"] += 1
+            completion_date = _parse_date_maybe(task.completion_date)
+            if not completion_date and task.updated_at:
+                completion_date = task.updated_at.date()
 
-        if bucket == "Overdue":
-            bottlenecks[agency_group_key] += 1
+        for (group_key, _label, _priority, _fallback), agency_label in zip(groups, group_labels):
+            perf = agency_perf[group_key]
+            perf["agency"] = agency_label
+            perf["total"] += 1
+            if bucket == "Completed":
+                perf["completed"] += 1
+            elif bucket == "Overdue":
+                perf["overdue"] += 1
+            elif bucket == "In Progress":
+                perf["in_progress"] += 1
+            else:
+                perf["pending"] += 1
+
+            if bucket == "Overdue":
+                bottlenecks[group_key] += 1
+            if bucket in {"Pending", "In Progress", "Overdue"}:
+                workload[group_key] += 1
+            if bucket == "Completed" and start_date and completion_date and completion_date >= start_date:
+                perf["speed_sum"] += (completion_date - start_date).days
+                perf["speed_count"] += 1
 
         if bucket in {"Pending", "In Progress", "Overdue"}:
-            workload[agency_group_key] += 1
-
-            start_date = task.allocated_date or (task.created_at.date() if task.created_at else today)
-            days_open = max((today - start_date).days, 0)
+            open_since = task.allocated_date or (task.created_at.date() if task.created_at else today)
+            days_open = max((today - open_since).days, 0)
             oldest_pending.append({
                 "id": task.id,
                 "task_number": task.task_number,
                 "description": task.description or "No description",
-                "agency": agency_label,
+                "agency": ", ".join(group_labels),
                 "status": bucket,
                 "days_open": days_open,
                 "deadline_date": str(task.deadline_date) if task.deadline_date else None,
             })
-
-        if bucket == "Completed":
-            start_date = task.allocated_date or (task.created_at.date() if task.created_at else None)
-            completion_date = _parse_date_maybe(task.completion_date)
-            if not completion_date and task.updated_at:
-                completion_date = task.updated_at.date()
-            if start_date and completion_date and completion_date >= start_date:
-                perf["speed_sum"] += (completion_date - start_date).days
-                perf["speed_count"] += 1
 
     health = [
         {"name": "Completed", "value": summary["completed"], "color": "#10b981", "status_filter": "Completed"},

@@ -246,6 +246,10 @@ class TaskAttachment(Base):
     telegram_file_id = Column(String, nullable=True)
     caption = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
+    # Columns written by earlier versions of the dashboard (kept so old rows stay readable)
+    file_url = Column(Text, nullable=True)
+    file_type = Column(String, nullable=True)
+    uploaded_at = Column(DateTime(timezone=True), nullable=True)
 
     task = relationship("Task", back_populates="attachments")
 

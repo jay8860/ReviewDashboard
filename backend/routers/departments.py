@@ -254,6 +254,9 @@ def _task_to_dict(task: models.Task) -> dict:
         "source": task.source,
         "assigned_employee_id": task.assigned_employee_id,
         "assigned_employee_name": task.assigned_employee.name if task.assigned_employee else None,
+        "assigned_employee_ids": [
+            e.id for e in (task.assigned_employee, task.secondary_assigned_employee, task.tertiary_assigned_employee) if e
+        ],
         "created_at": str(task.created_at) if task.created_at else None,
     }
 

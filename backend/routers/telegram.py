@@ -110,19 +110,11 @@ async def telegram_webhook(request: Request, db: Session = Depends(get_db)):
         logger.error("Failed to save Telegram file: %s", exc)
         return {"ok": True}
 
-    att = models.TaskAttachment(
-        task_id=task.id,
-        original_filename=original_filename,
-        stored_filename=stored_name,
-        file_path=dest,
-        mime_type=mime_type or mimetypes.guess_type(original_filename)[0] or "application/octet-stream",
-        file_extension=ext.lstrip(".") if ext else None,
-        file_size=len(content),
-        source="telegram",
-        telegram_file_id=file_id,
-        caption=caption or None,
-    )
-    db.add(att)
-    db.commit()
+    from routers.task_attachments import insert_attachment, _attachment_values
+    att = insert_attachment(db, _attachment_values(
+        task.id, original_filename, stored_name, dest,
+        mime_type or mimetypes.guess_type(original_filename)[0] or "application/octet-stream",
+        ext.lstrip(".") if ext else None, len(content), "telegram", caption or None,
+    ))
     logger.info("Saved Telegram attachment for task %s (att id=%s)", task_number, att.id)
     return {"ok": True}
