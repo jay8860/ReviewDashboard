@@ -162,23 +162,36 @@ const AttachmentViewerModal = ({ task, anchorRect, onClose }) => {
 
     if (!task) return null;
 
-    // Smart popover position: open below (or above if no room) the anchor button
+    // Smart popover position: open near the anchor button, within viewport
     const panelW = 420;
     const panelMaxH = 480;
     let posStyle = {};
     if (anchorRect) {
-        const spaceBelow = window.innerHeight - anchorRect.bottom;
-        const spaceAbove = anchorRect.top;
-        // right-align to button, but clamp within viewport
-        let right = Math.max(8, window.innerWidth - anchorRect.right);
-        if (window.innerWidth - right - panelW < 8) right = Math.max(8, window.innerWidth - panelW - 8);
-        if (spaceBelow >= 300 || spaceBelow >= spaceAbove) {
-            posStyle = { top: anchorRect.bottom + 6, right };
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        // Horizontal: align right edge to button's right, clamped inside viewport
+        let right = Math.max(8, vw - anchorRect.right);
+        if (vw - right < panelW + 8) right = Math.max(8, vw - panelW - 8);
+
+        const spaceBelow = vh - anchorRect.bottom - 8;
+        const spaceAbove = anchorRect.top - 8;
+        const minUsable = Math.min(panelMaxH, 180);
+
+        if (spaceBelow >= minUsable) {
+            // Open below; cap so it doesn't overflow viewport bottom
+            const top = anchorRect.bottom + 6;
+            const maxH = Math.min(panelMaxH, vh - top - 8);
+            posStyle = { top, right, maxHeight: maxH };
+        } else if (spaceAbove >= minUsable) {
+            // Open above button
+            const maxH = Math.min(panelMaxH, spaceAbove);
+            posStyle = { bottom: vh - anchorRect.top + 6, right, maxHeight: maxH };
         } else {
-            posStyle = { bottom: window.innerHeight - anchorRect.top + 6, right };
+            // Not enough room either way — center in viewport
+            posStyle = { top: Math.max(8, (vh - panelMaxH) / 2), right, maxHeight: Math.min(panelMaxH, vh - 16) };
         }
     } else {
-        posStyle = { top: '50%', left: '50%', transform: 'translate(-50%,-50%)' };
+        posStyle = { top: '10vh', left: '50%', transform: 'translateX(-50%)', maxHeight: panelMaxH };
     }
 
     return (
@@ -187,7 +200,7 @@ const AttachmentViewerModal = ({ task, anchorRect, onClose }) => {
         <div className="fixed inset-0 z-[290]" onClick={onClose} />
         <div
             className="fixed z-[300] bg-white dark:bg-slate-800 rounded-2xl shadow-2xl flex flex-col border border-slate-200 dark:border-white/10 overflow-hidden"
-            style={{ width: panelW, maxHeight: panelMaxH, ...posStyle }}
+            style={{ width: panelW, ...posStyle }}
             onClick={e => e.stopPropagation()}
         >
             {/* Header */}
