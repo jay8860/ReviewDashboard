@@ -143,7 +143,7 @@ const AttachmentViewerModal = ({ task, onClose }) => {
     if (!task) return null;
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onClick={onClose}>
+        <div className="fixed inset-0 z-[300] flex items-center justify-center bg-black/50 p-4" onClick={onClose}>
             <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col" onClick={e => e.stopPropagation()}>
                 {/* Header */}
                 <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 dark:border-white/10">
@@ -969,7 +969,7 @@ const TaskTable = ({
                                 </td>
 
                                 {/* Steno Comment */}
-                                <td className="px-3 py-3 w-72 max-w-[18rem]">
+                                <td className="px-3 py-3 w-[22rem] max-w-[22rem]">
                                     {isBulkEditable ? (
                                         <div className="space-y-1">
                                             <textarea
@@ -989,7 +989,7 @@ const TaskTable = ({
                                             {task.steno_comment ? (
                                                 stenoId === task.id ? (
                                                     <div className="space-y-1">
-                                                        <div className="max-h-28 overflow-y-auto text-xs text-slate-600 dark:text-slate-300 leading-snug bg-slate-50 dark:bg-slate-700/50 rounded-lg p-2 border border-slate-200 dark:border-white/10">
+                                                        <div className="max-h-48 overflow-y-auto text-xs text-slate-600 dark:text-slate-300 leading-snug bg-slate-50 dark:bg-slate-700/50 rounded-lg p-2.5 border border-slate-200 dark:border-white/10 whitespace-pre-wrap">
                                                             {task.steno_comment}
                                                         </div>
                                                         <div className="flex items-center gap-2">
@@ -1000,7 +1000,7 @@ const TaskTable = ({
                                                 ) : (
                                                     <div
                                                         onClick={() => setStenoId(task.id)}
-                                                        className="cursor-pointer text-xs text-slate-500 dark:text-slate-400 hover:text-indigo-600 transition-colors leading-snug line-clamp-3 select-none"
+                                                        className="cursor-pointer text-xs text-slate-500 dark:text-slate-400 hover:text-indigo-600 transition-colors leading-snug line-clamp-6 select-none"
                                                     >
                                                         {task.steno_comment}
                                                     </div>
@@ -1144,6 +1144,15 @@ const TaskTable = ({
                                 {isAdmin && (
                                     <td className="px-3 py-3 relative" ref={scheduleTask?.id === task.id ? scheduleRef : null}>
                                         <div className={`flex items-center gap-0.5 transition-opacity ${scheduleTask?.id === task.id ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}>
+                                            {/* Quick Complete — leftmost for fast access */}
+                                            <button onClick={() => handleQuickAction(task.id, {
+                                                status: isCompleted ? 'Pending' : 'Completed',
+                                                completion_date: isCompleted ? null : new Date().toISOString().split('T')[0]
+                                            })} title={isCompleted ? 'Mark Pending' : 'Mark Complete'}
+                                                className={`p-1.5 rounded-lg transition-colors ${isCompleted ? 'text-emerald-600 bg-emerald-50 dark:bg-emerald-500/10' : 'text-slate-400 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 hover:text-emerald-600'}`}>
+                                                <CheckCircle2 size={13} />
+                                            </button>
+
                                             {/* WhatsApp */}
                                             <button
                                                 type="button"
@@ -1196,15 +1205,6 @@ const TaskTable = ({
                                                 className="p-1.5 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-500/10 text-slate-400 hover:text-emerald-600 transition-colors"
                                             >
                                                 <MapPin size={13} />
-                                            </button>
-
-                                            {/* Quick Complete */}
-                                            <button onClick={() => handleQuickAction(task.id, {
-                                                status: isCompleted ? 'Pending' : 'Completed',
-                                                completion_date: isCompleted ? null : new Date().toISOString().split('T')[0]
-                                            })} title={isCompleted ? 'Mark Pending' : 'Mark Complete'}
-                                                className={`p-1.5 rounded-lg transition-colors ${isCompleted ? 'text-emerald-600 hover:bg-emerald-50' : 'text-slate-400 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 hover:text-emerald-600'}`}>
-                                                <CheckCircle2 size={13} />
                                             </button>
 
                                             {/* Quick Close */}
