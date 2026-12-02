@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import Layout from '../components/Layout';
 import TaskTable from '../components/TaskTable';
-import EmployeeSearchSelect from '../components/EmployeeSearchSelect';
+import MultiEmployeeSelect, { getTaskAssigneeIds } from '../components/MultiEmployeeSelect';
 import ConfirmDialog from '../components/ConfirmDialog';
 import { useToast } from '../components/Toast';
 import { api } from '../services/api';
@@ -87,7 +87,7 @@ const TaskModal = ({ isOpen, onClose, onSave, departments = [], employees = [], 
         // auto-filled / advanced
         task_number: '', allocated_date: todayStr, time_given: '7 days',
         completion_date: '', steno_comment: '', status: 'Pending', priority: 'Normal',
-        remarks: '', closure_reason: '', department_id: '', assigned_employee_id: '', is_pinned: false, is_today: false,
+        remarks: '', closure_reason: '', department_id: '', assigned_employee_ids: [], is_pinned: false, is_today: false,
     };
     const [form, setForm] = useState(blank);
     const [showAdvanced, setShowAdvanced] = useState(false);
@@ -109,7 +109,7 @@ const TaskModal = ({ isOpen, onClose, onSave, departments = [], employees = [], 
                 priority: initial.priority || 'Normal',
                 remarks: initial.remarks || '',
                 department_id: initial.department_id || '',
-                assigned_employee_id: initial.assigned_employee_id || '',
+                assigned_employee_ids: getTaskAssigneeIds(initial),
                 is_pinned: initial.is_pinned || false,
                 is_today: initial.is_today || false,
                 closure_reason: initial.closure_reason || '',
@@ -189,13 +189,11 @@ const TaskModal = ({ isOpen, onClose, onSave, departments = [], employees = [], 
 
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                                 <div>
-                                    <label className={labelCls}>Assigned Employee</label>
-                                    <EmployeeSearchSelect
+                                    <label className={labelCls}>Assigned Employees (up to 3)</label>
+                                    <MultiEmployeeSelect
                                         employees={sortedEmployees}
-                                        value={form.assigned_employee_id}
-                                        onChange={(nextId) => setForm((prev) => ({ ...prev, assigned_employee_id: nextId }))}
-                                        placeholder="Search by name or designation"
-                                        noneLabel="None"
+                                        value={form.assigned_employee_ids}
+                                        onChange={(ids) => setForm((prev) => ({ ...prev, assigned_employee_ids: ids }))}
                                         inputClassName={inputCls}
                                     />
                                 </div>
@@ -601,8 +599,7 @@ const Tasks = ({ user, onLogout }) => {
             const payload = { ...form };
             if (payload.department_id === '') payload.department_id = null;
             else if (payload.department_id) payload.department_id = parseInt(payload.department_id);
-            if (payload.assigned_employee_id === '') payload.assigned_employee_id = null;
-            else if (payload.assigned_employee_id) payload.assigned_employee_id = parseInt(payload.assigned_employee_id);
+            payload.assigned_employee_ids = (payload.assigned_employee_ids || []).map((id) => parseInt(id, 10)).filter(Boolean);
             if (!payload.completion_date) payload.completion_date = null;
             if (!payload.deadline_date) payload.deadline_date = null;
             if (!payload.allocated_date) payload.allocated_date = null;
@@ -636,6 +633,15 @@ const Tasks = ({ user, onLogout }) => {
             const match = employees.find((emp) => Number(emp.id) === patchEmployeeId);
             optimistic.assigned_employee_name = match ? match.name : null;
             optimistic.assigned_employee_display_username = match ? (match.display_username || null) : null;
+        }
+        if (Object.prototype.hasOwnProperty.call(patch, 'assigned_employee_ids')) {
+            const ids = (patch.assigned_employee_ids || []).map(Number);
+            const people = ids.map((empId) => employees.find((emp) => Number(emp.id) === empId)).filter(Boolean);
+            optimistic.assigned_employee_ids = ids;
+            optimistic.assignees = people.map((emp) => ({ id: emp.id, name: emp.name, display_username: emp.display_username }));
+            optimistic.assigned_employee_id = ids[0] ?? null;
+            optimistic.assigned_employee_name = people[0] ? people[0].name : null;
+            optimistic.assigned_employee_display_username = people[0] ? (people[0].display_username || null) : null;
         }
         setTasks((prev) => prev.map((row) => (row.id === id ? optimistic : row)));
         try {

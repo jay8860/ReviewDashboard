@@ -29,6 +29,9 @@ class TaskCreate(BaseModel):
     closure_reason: Optional[str] = Field(None, max_length=1000)
     department_id: Optional[int] = None
     assigned_employee_id: Optional[int] = None
+    secondary_assigned_employee_id: Optional[int] = None
+    tertiary_assigned_employee_id: Optional[int] = None
+    assigned_employee_ids: Optional[List[int]] = None
 
 
 class TaskUpdate(BaseModel):
@@ -48,6 +51,9 @@ class TaskUpdate(BaseModel):
     closure_reason: Optional[str] = Field(None, max_length=1000)
     department_id: Optional[int] = None
     assigned_employee_id: Optional[int] = None
+    secondary_assigned_employee_id: Optional[int] = None
+    tertiary_assigned_employee_id: Optional[int] = None
+    assigned_employee_ids: Optional[List[int]] = None
 
 
 class BulkUpdateRequest(BaseModel):
@@ -125,6 +131,61 @@ def _agency_key(value: Optional[str]) -> Optional[str]:
     return key or text.casefold()
 
 
+MAX_ASSIGNEES = 3
+_ASSIGNEE_KEYS = ("assigned_employee_id", "secondary_assigned_employee_id", "tertiary_assigned_employee_id")
+
+
+def _normalize_assignee_payload(db: Session, data: dict, current: Optional[models.Task] = None) -> None:
+    """Turn assigned_employee_ids (or the individual slot fields) into the three
+    assignee columns: de-duplicated, compacted, capped at MAX_ASSIGNEES."""
+    if not any(k in data for k in ("assigned_employee_ids",) + _ASSIGNEE_KEYS):
+        return
+    given = data.pop("assigned_employee_ids", None)
+    if given is not None:
+        raw = list(given)
+    else:
+        raw = [
+            data[k] if k in data else (getattr(current, k) if current is not None else None)
+            for k in _ASSIGNEE_KEYS
+        ]
+    ids: List[int] = []
+    for value in raw:
+        emp_id = _coerce_int_field(value)
+        if emp_id and emp_id not in ids:
+            ids.append(emp_id)
+    ids = ids[:MAX_ASSIGNEES]
+    if ids:
+        found = {row[0] for row in db.query(models.Employee.id).filter(models.Employee.id.in_(ids)).all()}
+        missing = [i for i in ids if i not in found]
+        if missing:
+            raise HTTPException(status_code=400, detail=f"Unknown employee id(s): {missing}")
+    padded = (ids + [None] * MAX_ASSIGNEES)[:MAX_ASSIGNEES]
+    for key, value in zip(_ASSIGNEE_KEYS, padded):
+        data[key] = value
+
+
+def _task_assignees(task: models.Task) -> List[models.Employee]:
+    return [
+        emp for emp in (task.assigned_employee, task.secondary_assigned_employee, task.tertiary_assigned_employee)
+        if emp
+    ]
+
+
+def _employee_agency_label(emp: Optional[models.Employee]) -> Optional[str]:
+    if not emp:
+        return None
+    return _canonical_text(emp.display_username) or _canonical_text(emp.name)
+
+
+def _task_agency_keys(task: models.Task) -> set:
+    keys = {_agency_key(_effective_agency_value(task))}
+    for emp in (task.secondary_assigned_employee, task.tertiary_assigned_employee):
+        label = _employee_agency_label(emp)
+        if label:
+            keys.add(_agency_key(label))
+    return keys
+
+
 def _effective_agency_expr():
     return func.coalesce(
         func.nullif(func.trim(models.Task.assigned_agency), ""),
@@ -174,12 +235,22 @@ def _aggregate_agencies(tasks: List[models.Task], include_unassigned: bool = Tru
         row = grouped.get(key)
         if not row:
             grouped[key] = {"agency": label, "count": 1, "_priority": priority}
-            continue
+        else:
+            row["count"] += 1
+            if priority < row["_priority"]:
+                row["agency"] = label
+                row["_priority"] = priority
 
-        row["count"] += 1
-        if priority < row["_priority"]:
-            row["agency"] = label
-            row["_priority"] = priority
+        for emp in (task.secondary_assigned_employee, task.tertiary_assigned_employee):
+            extra_label = _employee_agency_label(emp)
+            extra_key = _agency_key(extra_label) if extra_label else None
+            if not extra_key or extra_key == key:
+                continue
+            extra_row = grouped.get(extra_key)
+            if not extra_row:
+                grouped[extra_key] = {"agency": extra_label, "count": 1, "_priority": 0}
+            else:
+                extra_row["count"] += 1
 
     rows = []
     for key, row in grouped.items():
@@ -246,6 +317,15 @@ def task_to_dict(t: models.Task) -> dict:
         "assigned_employee_id": t.assigned_employee_id,
         "assigned_employee_name": t.assigned_employee.name if t.assigned_employee else None,
         "assigned_employee_display_username": t.assigned_employee.display_username if t.assigned_employee else None,
+        "secondary_assigned_employee_id": t.secondary_assigned_employee_id,
+        "tertiary_assigned_employee_id": t.tertiary_assigned_employee_id,
+        "secondary_assigned_employee_name": t.secondary_assigned_employee.name if t.secondary_assigned_employee else None,
+        "secondary_assigned_employee_display_username": t.secondary_assigned_employee.display_username if t.secondary_assigned_employee else None,
+        "assigned_employee_ids": [e.id for e in _task_assignees(t)],
+        "assignees": [
+            {"id": e.id, "name": e.name, "display_username": e.display_username}
+            for e in _task_assignees(t)
+        ],
         "created_at": str(t.created_at),
         "attachment_count": att_count,
         "first_image_id": first_img.id if first_img else None,
@@ -305,7 +385,7 @@ def get_tasks(
     q = (
         db.query(models.Task)
         .outerjoin(models.Employee, models.Task.assigned_employee_id == models.Employee.id)
-        .options(joinedload(models.Task.assigned_employee), selectinload(models.Task.attachments))
+        .options(joinedload(models.Task.assigned_employee), joinedload(models.Task.secondary_assigned_employee), joinedload(models.Task.tertiary_assigned_employee), selectinload(models.Task.attachments))
     )
     if department_id:
         q = q.filter(models.Task.department_id == department_id)
@@ -336,6 +416,14 @@ def get_tasks(
             models.Employee.name.ilike(f"%{search_term}%"),
             models.Employee.display_username.ilike(f"%{search_term}%"),
             agency_expr.ilike(f"%{search_term}%"),
+            models.Task.secondary_assigned_employee.has(or_(
+                models.Employee.name.ilike(f"%{search_term}%"),
+                models.Employee.display_username.ilike(f"%{search_term}%"),
+            )),
+            models.Task.tertiary_assigned_employee.has(or_(
+                models.Employee.name.ilike(f"%{search_term}%"),
+                models.Employee.display_username.ilike(f"%{search_term}%"),
+            )),
         ))
 
     direction = (sort_dir or "asc").strip().lower()
@@ -367,7 +455,7 @@ def get_tasks(
     if selected_agency_key:
         tasks = [
             task for task in tasks
-            if _agency_key(_effective_agency_value(task)) == selected_agency_key
+            if selected_agency_key in _task_agency_keys(task)
         ]
 
     return [task_to_dict(t) for t in tasks]
@@ -390,7 +478,7 @@ def get_stats(db: Session = Depends(get_db)):
     important = db.query(func.count(models.Task.id)).filter(
         models.Task.priority.in_(["High", "Critical"]), models.Task.completion_date == None
     ).scalar()
-    agency_tasks = db.query(models.Task).options(joinedload(models.Task.assigned_employee)).all()
+    agency_tasks = db.query(models.Task).options(joinedload(models.Task.assigned_employee), joinedload(models.Task.secondary_assigned_employee), joinedload(models.Task.tertiary_assigned_employee)).all()
     by_agency = _aggregate_agencies(agency_tasks, include_unassigned=True)
     return {
         "total": total, "completed": completed, "pending": pending,
@@ -401,7 +489,7 @@ def get_stats(db: Session = Depends(get_db)):
 
 @router.get("/agencies")
 def get_agencies(db: Session = Depends(get_db)):
-    tasks = db.query(models.Task).options(joinedload(models.Task.assigned_employee)).all()
+    tasks = db.query(models.Task).options(joinedload(models.Task.assigned_employee), joinedload(models.Task.secondary_assigned_employee), joinedload(models.Task.tertiary_assigned_employee)).all()
     rows = _aggregate_agencies(tasks, include_unassigned=False)
     return [item["agency"] for item in rows]
 
@@ -409,6 +497,7 @@ def get_agencies(db: Session = Depends(get_db)):
 @router.post("/")
 def create_task(data: TaskCreate, db: Session = Depends(get_db)):
     task_data = data.dict()
+    _normalize_assignee_payload(db, task_data)
     task_data["status"] = _normalize_task_status(task_data.get("status"))
     if not task_data.get("task_number"):
         task_data["task_number"] = generate_task_number(db, task_data.get("assigned_agency"), task_data.get("department_id"))
@@ -438,6 +527,8 @@ def bulk_update(data: BulkUpdateRequest, db: Session = Depends(get_db)):
             if not task:
                 continue
 
+            item = dict(item)
+            _normalize_assignee_payload(db, item, task)
             for k, v in item.items():
                 if k == "id" or not hasattr(task, k):
                     continue
@@ -484,6 +575,7 @@ def update_task(task_id: int, data: TaskUpdate, db: Session = Depends(get_db)):
     if not task:
         raise HTTPException(status_code=404, detail="Task not found")
     payload = data.dict(exclude_unset=True)
+    _normalize_assignee_payload(db, payload, task)
     if "status" in payload:
         payload["status"] = _normalize_task_status(payload.get("status"))
 

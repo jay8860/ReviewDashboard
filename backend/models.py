@@ -94,7 +94,7 @@ class Employee(Base):
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
     department = relationship("Department", back_populates="employees")
-    tasks = relationship("Task", back_populates="assigned_employee")
+    tasks = relationship("Task", back_populates="assigned_employee", foreign_keys="Task.assigned_employee_id")
 
 
 # ─── Review Program ───────────────────────────────────────────────────────────
@@ -217,10 +217,15 @@ class Task(Base):
     
     # Employee linking
     assigned_employee_id = Column(Integer, ForeignKey("employees.id"), nullable=True)
+    # Extra assignees (max 3 in total: primary + secondary + tertiary)
+    secondary_assigned_employee_id = Column(Integer, ForeignKey("employees.id"), nullable=True)
+    tertiary_assigned_employee_id = Column(Integer, ForeignKey("employees.id"), nullable=True)
 
     department = relationship("Department", back_populates="tasks")
     action_points = relationship("ActionPoint", back_populates="linked_task")
-    assigned_employee = relationship("Employee", back_populates="tasks")
+    assigned_employee = relationship("Employee", back_populates="tasks", foreign_keys=[assigned_employee_id])
+    secondary_assigned_employee = relationship("Employee", foreign_keys=[secondary_assigned_employee_id])
+    tertiary_assigned_employee = relationship("Employee", foreign_keys=[tertiary_assigned_employee_id])
     attachments = relationship("TaskAttachment", back_populates="task", cascade="all, delete-orphan")
 
 

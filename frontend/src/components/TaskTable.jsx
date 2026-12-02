@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { format, parseISO, differenceInDays } from 'date-fns';
 import EmployeeSearchSelect, { getEmployeeAssignmentLabel } from './EmployeeSearchSelect';
+import MultiEmployeeSelect, { getTaskAssigneeIds, normalizeAssigneeIds } from './MultiEmployeeSelect';
 import { api } from '../services/api';
 
 // WhatsApp SVG icon
@@ -307,7 +308,7 @@ const EditableRow = ({ task, rowIndex = 0, onSave, onCancel, departments = [], e
         task_number: task.task_number || '',
         description: task.description || '',
         assigned_agency: task.assigned_agency || '',
-        assigned_employee_id: task.assigned_employee_id || '',
+        assigned_employee_ids: getTaskAssigneeIds(task),
         allocated_date: task.allocated_date || '',
         time_given: task.time_given || '',
         deadline_date: task.deadline_date || '',
@@ -344,13 +345,12 @@ const EditableRow = ({ task, rowIndex = 0, onSave, onCancel, departments = [], e
             </td>
             <td className="px-2 py-2 min-w-32">
                 <div className="flex flex-col gap-1">
-                    <EmployeeSearchSelect
+                    <MultiEmployeeSelect
                         employees={sortedEmployees}
-                        value={form.assigned_employee_id}
-                        onChange={(nextId) => setForm((prev) => ({ ...prev, assigned_employee_id: nextId }))}
-                        placeholder="Search by name or designation"
-                        noneLabel="No employee"
+                        value={form.assigned_employee_ids}
+                        onChange={(ids) => setForm((prev) => ({ ...prev, assigned_employee_ids: ids }))}
                         inputClassName={selectCls}
+                        compact
                     />
                     <input value={form.assigned_agency} onChange={f('assigned_agency')} className={inputCls} placeholder="Other Agency" />
                 </div>
@@ -417,13 +417,6 @@ const getTaskAssignedText = (task) => {
 };
 
 const normalizeAssignmentText = (value) => String(value || '').trim().toLowerCase();
-
-const shouldShowDesignationLine = (task) => {
-    const employeeName = String(task?.assigned_employee_name || '').trim();
-    const designation = String(task?.assigned_employee_display_username || '').trim();
-    if (!designation) return false;
-    return normalizeAssignmentText(designation) !== normalizeAssignmentText(employeeName);
-};
 
 const shouldShowAgencyLine = (task) => {
     const agency = String(task?.assigned_agency || '').trim();
@@ -816,8 +809,7 @@ const TaskTable = ({
         const original = tasks.find((row) => row.id === id);
         if (payload.department_id === '') payload.department_id = null;
         else if (payload.department_id) payload.department_id = parseInt(payload.department_id);
-        if (payload.assigned_employee_id === '') payload.assigned_employee_id = null;
-        else if (payload.assigned_employee_id) payload.assigned_employee_id = parseInt(payload.assigned_employee_id);
+        payload.assigned_employee_ids = normalizeAssigneeIds(payload.assigned_employee_ids).map((id) => parseInt(id, 10));
         if (payload.allocated_date === '') payload.allocated_date = null;
         if (payload.deadline_date === '') payload.deadline_date = null;
         if (payload.time_given === '') payload.time_given = null;
@@ -872,6 +864,9 @@ const TaskTable = ({
         if (field === 'assigned_employee_id' || field === 'department_id') {
             nextValue = (nextValue === '' || nextValue === null) ? null : parseInt(nextValue, 10);
             currentValue = currentValue ?? null;
+        } else if (field === 'assigned_employee_ids') {
+            nextValue = normalizeAssigneeIds(nextValue).map(Number);
+            currentValue = (task.assigned_employee_ids || []).map(Number);
         } else if (field === 'allocated_date' || field === 'deadline_date') {
             nextValue = nextValue || null;
             currentValue = currentValue || null;
@@ -971,8 +966,11 @@ const TaskTable = ({
                         const isToday = task.is_today;
                         const isImportant = task.priority === 'High' || task.priority === 'Critical';
                         const isBulkEditable = Boolean(isAdmin && bulkMode);
-                        const taskAssignedEmployee = employeeById.get(String(task.assigned_employee_id || ''));
-                        const quickRecipientNumbers = getRecipientNumbersForEmployee(taskAssignedEmployee, sortedEmployees);
+                        const quickRecipientNumbers = [...new Set(
+                            getTaskAssigneeIds(task).flatMap((empId) => (
+                                getRecipientNumbersForEmployee(employeeById.get(String(empId)), sortedEmployees)
+                            ))
+                        )];
                         const inputCls = "w-full px-2 py-1 rounded-lg border border-indigo-200 dark:border-indigo-500/40 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500/40";
 
                         return (
@@ -1119,16 +1117,15 @@ const TaskTable = ({
                                 <td className="px-3 py-3 max-w-[130px]">
                                     {isBulkEditable ? (
                                         <div className="space-y-1">
-                                            <EmployeeSearchSelect
+                                            <MultiEmployeeSelect
                                                 employees={sortedEmployees}
-                                                value={getBulkFieldValue(task, 'assigned_employee_id') ?? ''}
-                                                onChange={(value) => {
-                                                    setBulkField(task.id, 'assigned_employee_id', value);
-                                                    commitBulkField(task, 'assigned_employee_id', value);
+                                                value={getBulkFieldValue(task, 'assigned_employee_ids') || []}
+                                                onChange={(ids) => {
+                                                    setBulkField(task.id, 'assigned_employee_ids', ids);
+                                                    commitBulkField(task, 'assigned_employee_ids', ids);
                                                 }}
-                                                placeholder="Search by name or designation"
-                                                noneLabel="No employee"
                                                 inputClassName={inputCls}
+                                                compact
                                             />
                                             <input
                                                 value={getBulkFieldValue(task, 'assigned_agency')}
@@ -1140,13 +1137,20 @@ const TaskTable = ({
                                         </div>
                                     ) : (
                                         <>
-                                            {task.assigned_employee_name ? (
-                                                <p className="text-xs font-bold text-slate-700 dark:text-slate-200">{task.assigned_employee_name}</p>
+                                            {Array.isArray(task.assignees) && task.assignees.length > 0 ? (
+                                                <div className="space-y-1.5">
+                                                    {task.assignees.map((person) => (
+                                                        <div key={person.id}>
+                                                            <p className="text-xs font-bold text-slate-700 dark:text-slate-200">{person.name}</p>
+                                                            {person.display_username
+                                                                && normalizeAssignmentText(person.display_username) !== normalizeAssignmentText(person.name) && (
+                                                                <p className="text-[10px] text-slate-500 mt-0.5 line-clamp-1">{person.display_username}</p>
+                                                            )}
+                                                        </div>
+                                                    ))}
+                                                </div>
                                             ) : (
                                                 <p className="text-xs text-slate-500">—</p>
-                                            )}
-                                            {shouldShowDesignationLine(task) && (
-                                                <p className="text-[10px] text-slate-500 mt-0.5 line-clamp-1">{task.assigned_employee_display_username}</p>
                                             )}
                                             {shouldShowAgencyLine(task) && (
                                                 <p className="text-[10px] text-slate-400 mt-0.5 line-clamp-1">{task.assigned_agency}</p>
