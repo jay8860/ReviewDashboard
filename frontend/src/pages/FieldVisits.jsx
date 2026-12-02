@@ -1,8 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
     Calendar, ExternalLink, MapPin, Plus, Trash2, ArrowUp, ArrowDown,
-    Save, Sparkles, Route, FileText, Users, Search, Clock
+    Save, Sparkles, Route, FileText, Users, Search, Clock, ClipboardCheck,
+    CheckCircle2, Circle, Filter, RotateCcw, Upload, Download, History, MapPinned, AlertTriangle
 } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import Layout from '../components/Layout';
@@ -30,11 +31,558 @@ const getTodayInputValue = () => {
     return `${year}-${month}-${day}`;
 };
 
+const getDefaultHomeBase = (district = '') => {
+    const normalized = cleanText(district);
+    return normalized ? `Collectorate, ${normalized}` : 'Collectorate';
+};
+
 const toDisplayDate = (value) => {
     if (!value) return 'No date';
     const parsed = parseISO(String(value));
     if (Number.isNaN(parsed.getTime())) return String(value);
     return parsed.toLocaleDateString();
+};
+
+const toNullableNumber = (value) => {
+    const number = Number(String(value ?? '').trim());
+    return Number.isFinite(number) ? number : null;
+};
+
+const normalizeCsvKey = (value) => String(value || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+
+const parseCsvRows = (text) => {
+    const rows = [];
+    let row = [];
+    let cell = '';
+    let quoted = false;
+    const input = String(text || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+    for (let i = 0; i < input.length; i += 1) {
+        const char = input[i];
+        if (quoted) {
+            if (char === '"' && input[i + 1] === '"') { cell += '"'; i += 1; }
+            else if (char === '"') { quoted = false; }
+            else { cell += char; }
+        } else if (char === '"') {
+            quoted = true;
+        } else if (char === ',') {
+            row.push(cell.trim()); cell = '';
+        } else if (char === '\n') {
+            row.push(cell.trim());
+            if (row.some(v => v)) rows.push(row);
+            row = []; cell = '';
+        } else {
+            cell += char;
+        }
+    }
+    row.push(cell.trim());
+    if (row.some(v => v)) rows.push(row);
+    if (rows.length < 2) return [];
+    const headers = rows[0].map(normalizeCsvKey);
+    return rows.slice(1).map(values => {
+        const item = {};
+        headers.forEach((key, idx) => { if (key) item[key] = values[idx] ?? ''; });
+        return item;
+    });
+};
+
+const parseMapNumber = (value) => (
+    value === null || value === undefined || String(value).trim() === '' ? NaN : Number(value)
+);
+
+const EMPTY_COVERAGE = {
+    district: '',
+    districts: [],
+    summary: {
+        total_gps: 0,
+        visited_gps: 0,
+        never_visited_gps: 0,
+        recent_gps: 0,
+        stale_gps: 0,
+        legacy_gps: 0,
+        coverage_pct: 0,
+    },
+    blocks: [],
+    gram_panchayats: [],
+};
+
+const COVERAGE_STATUS_META = {
+    recent: { label: 'Recent', chip: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+    visited: { label: 'Visited', chip: 'bg-blue-50 text-blue-700 border-blue-200' },
+    stale: { label: 'Old visit', chip: 'bg-orange-50 text-orange-700 border-orange-200' },
+    legacy: { label: 'Legacy', chip: 'bg-teal-50 text-teal-700 border-teal-200' },
+    never: { label: 'Pending', chip: 'bg-rose-50 text-rose-700 border-rose-200' },
+};
+
+const getCoverageStatusMeta = (status) => COVERAGE_STATUS_META[status] || COVERAGE_STATUS_META.never;
+
+// ── Leaflet real-map (loaded from CDN at runtime) ───────────────────────────
+const LEAFLET_JS = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+const LEAFLET_CSS = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+let leafletPromise = null;
+
+const ensureLeaflet = () => {
+    if (window.L) return Promise.resolve(window.L);
+    if (leafletPromise) return leafletPromise;
+    leafletPromise = new Promise((resolve, reject) => {
+        if (!document.querySelector(`link[href="${LEAFLET_CSS}"]`)) {
+            const link = document.createElement('link');
+            link.rel = 'stylesheet';
+            link.href = LEAFLET_CSS;
+            document.head.appendChild(link);
+        }
+        const script = document.createElement('script');
+        script.src = LEAFLET_JS;
+        script.async = true;
+        script.onload = () => resolve(window.L);
+        script.onerror = () => { leafletPromise = null; reject(new Error('Failed to load map library')); };
+        document.head.appendChild(script);
+    });
+    return leafletPromise;
+};
+
+const escapeHtml = (value) => String(value ?? '')
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+const GP_LABEL_TOOLTIP_STYLE_ID = 'gp-label-tooltip-style';
+const ensureGpLabelTooltipStyle = () => {
+    if (document.getElementById(GP_LABEL_TOOLTIP_STYLE_ID)) return;
+    const style = document.createElement('style');
+    style.id = GP_LABEL_TOOLTIP_STYLE_ID;
+    style.textContent = `.gp-label-tooltip{background:#ffffffee;border:1px solid #cbd5e1;border-radius:4px;padding:1px 4px;font-size:10px;font-weight:700;color:#1e293b;box-shadow:none;white-space:nowrap;line-height:1.3}.gp-label-tooltip::before{display:none}`;
+    document.head.appendChild(style);
+};
+
+const LeafletCoverageMap = ({ points, selectedSet, onToggle, focusKey, showLabels }) => {
+    const containerRef = useRef(null);
+    const mapRef = useRef(null);
+    const layerRef = useRef(null);
+    const lastFocusRef = useRef(null);
+    const [ready, setReady] = useState(false);
+    const [loadError, setLoadError] = useState(false);
+
+    useEffect(() => {
+        let alive = true;
+        ensureLeaflet().then(() => { if (alive) setReady(true); }).catch(() => { if (alive) setLoadError(true); });
+        return () => { alive = false; };
+    }, []);
+
+    useEffect(() => { ensureGpLabelTooltipStyle(); }, []);
+
+    useEffect(() => {
+        if (!ready || !containerRef.current || mapRef.current) return undefined;
+        const L = window.L;
+        const map = L.map(containerRef.current, { scrollWheelZoom: true, zoomControl: true });
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 18,
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+        }).addTo(map);
+        map.setView([20.6, 81.75], 9);
+        layerRef.current = L.layerGroup().addTo(map);
+        mapRef.current = map;
+        return () => { map.remove(); mapRef.current = null; layerRef.current = null; lastFocusRef.current = null; };
+    }, [ready]);
+
+    useEffect(() => {
+        const map = mapRef.current;
+        const layer = layerRef.current;
+        if (!ready || !map || !layer) return;
+        const L = window.L;
+        layer.clearLayers();
+        const bounds = [];
+        points.forEach(point => {
+            const selected = selectedSet.has(point.id);
+            const visited = point.status !== 'never';
+            const marker = L.circleMarker([point.lat, point.lon], {
+                radius: selected ? 9 : 6,
+                color: selected ? '#111827' : '#ffffff',
+                weight: selected ? 3 : 1.4,
+                fillColor: visited ? '#059669' : '#e11d48',
+                fillOpacity: 0.92,
+            });
+            if (showLabels) {
+                marker.bindTooltip(escapeHtml(point.name), { permanent: true, direction: 'right', className: 'gp-label-tooltip', offset: [6, 0] });
+            } else {
+                marker.bindTooltip(
+                    `<div style="font-weight:800">${escapeHtml(point.name)}</div>` +
+                    `<div style="font-size:11px;color:#475569">${escapeHtml(point.block)} &middot; ${escapeHtml(point.status_label || (visited ? 'Visited' : 'Not visited'))}` +
+                    `${point.last_visit_date ? ` &middot; ${escapeHtml(point.last_visit_date)}` : ''}</div>`,
+                    { direction: 'top', offset: [0, -8], sticky: true },
+                );
+            }
+            marker.on('click', () => onToggle(point.id));
+            marker.addTo(layer);
+            if (showLabels) marker.openTooltip();
+            bounds.push([point.lat, point.lon]);
+        });
+        if (bounds.length && lastFocusRef.current !== focusKey) {
+            lastFocusRef.current = focusKey;
+            map.fitBounds(bounds, { padding: [28, 28], maxZoom: 12 });
+        }
+    }, [ready, points, selectedSet, onToggle, focusKey, showLabels]);
+
+    if (loadError) {
+        return (
+            <div className="w-full h-[480px] rounded-2xl border border-slate-200 bg-slate-50 flex items-center justify-center text-sm font-bold text-slate-500">
+                Map could not load. Check your internet connection and refresh.
+            </div>
+        );
+    }
+
+    return (
+        <div className="w-full rounded-2xl border border-slate-200 overflow-hidden relative" style={{ zIndex: 0 }}>
+            <div ref={containerRef} style={{ height: 520, width: '100%' }} />
+            {!ready && (
+                <div className="absolute inset-0 flex items-center justify-center bg-slate-50 text-sm font-bold text-slate-500">
+                    Loading map...
+                </div>
+            )}
+        </div>
+    );
+};
+
+const formatLastVisit = (row) => {
+    if (row?.status === 'legacy') return 'Visited before tracking';
+    if (!row?.last_visit_date) return 'Never visited';
+    const dateText = toDisplayDate(row.last_visit_date);
+    if (row.days_since_last_visit === 0) return `${dateText} - today`;
+    if (row.days_since_last_visit === 1) return `${dateText} - 1 day ago`;
+    return `${dateText} - ${row.days_since_last_visit} days ago`;
+};
+
+const FieldVisitCoveragePanel = ({
+    coverage, selectedDistrict, onDistrictChange, selectedGpIds, setSelectedGpIds,
+    filters, setFilters, visitDate, setVisitDate, visitNotes, setVisitNotes,
+    marking, importing, onMarkVisited, onClearVisits, onImportCsv,
+}) => {
+    const data = coverage || EMPTY_COVERAGE;
+    const allRows = data.gram_panchayats || [];
+    const district = selectedDistrict || data.district || 'Dantewada';
+    const selectedSet = useMemo(() => new Set(selectedGpIds), [selectedGpIds]);
+    const [showLabels, setShowLabels] = useState(false);
+
+    const visibleRows = useMemo(() => {
+        const q = (filters.search || '').trim().toLowerCase();
+        return allRows.filter(row => {
+            const blockMatch = filters.block === 'all' || row.block === filters.block;
+            const statusMatch = filters.status === 'all' || row.status === filters.status;
+            const searchMatch = !q || `${row.name} ${row.block} ${row.sample_villages || ''}`.toLowerCase().includes(q);
+            return blockMatch && statusMatch && searchMatch;
+        });
+    }, [allRows, filters]);
+
+    const mapGeoPoints = useMemo(() => (
+        visibleRows
+            .map(row => ({ ...row, lat: parseMapNumber(row.latitude), lon: parseMapNumber(row.longitude) }))
+            .filter(point => Number.isFinite(point.lat) && Number.isFinite(point.lon))
+    ), [visibleRows]);
+
+    const pendingRows = useMemo(() => (
+        allRows
+            .filter(row => row.status === 'never' || row.status === 'stale')
+            .sort((a, b) => {
+                if (a.status !== b.status) return a.status === 'never' ? -1 : 1;
+                return (b.days_since_last_visit || 99999) - (a.days_since_last_visit || 99999);
+            })
+            .slice(0, 8)
+    ), [allRows]);
+
+    const recentRows = useMemo(() => (
+        allRows
+            .filter(row => row.last_visit_date && (row.status === 'recent' || row.status === 'visited'))
+            .sort((a, b) => new Date(b.last_visit_date) - new Date(a.last_visit_date))
+            .slice(0, 6)
+    ), [allRows]);
+
+    const actionNeededCount = (data.summary.never_visited_gps || 0) + (data.summary.stale_gps || 0);
+
+    const coverageSegments = useMemo(() => {
+        const total = data.summary.total_gps || 0;
+        if (!total) return [];
+        return [
+            { key: 'recent', label: 'Recent', value: data.summary.recent_gps || 0, className: 'bg-emerald-500' },
+            { key: 'visited', label: 'Visited 31-90d', value: Math.max((data.summary.visited_gps || 0) - (data.summary.recent_gps || 0) - (data.summary.legacy_gps || 0), 0), className: 'bg-sky-500' },
+            { key: 'legacy', label: 'Legacy', value: data.summary.legacy_gps || 0, className: 'bg-teal-500' },
+            { key: 'stale', label: '90+d', value: data.summary.stale_gps || 0, className: 'bg-amber-500' },
+            { key: 'never', label: 'Never', value: data.summary.never_visited_gps || 0, className: 'bg-rose-500' },
+        ].filter(s => s.value > 0).map(s => ({ ...s, pct: Math.max((s.value / total) * 100, 2) }));
+    }, [data.summary]);
+
+    const attentionBlocks = useMemo(() => (
+        [...(data.blocks || [])].sort((a, b) => {
+            const aN = (a.never || 0) + (a.stale || 0);
+            const bN = (b.never || 0) + (b.stale || 0);
+            if (aN !== bN) return bN - aN;
+            return (a.coverage_pct || 0) - (b.coverage_pct || 0);
+        }).slice(0, 5)
+    ), [data.blocks]);
+
+    const toggleGp = (id) => setSelectedGpIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
+    const selectVisible = (mode = 'all') => {
+        const ids = visibleRows.filter(row => mode === 'all' || row.status === 'never' || row.status === 'stale').map(row => row.id);
+        setSelectedGpIds(prev => [...new Set([...prev, ...ids])]);
+    };
+    const clearSelection = () => setSelectedGpIds([]);
+
+    const downloadTemplate = () => {
+        const templateRows = [
+            ['district', 'block', 'gram_panchayat', 'sample_villages', 'latitude', 'longitude'],
+            [district || 'Dantewada', 'Dantewada', 'Example GP', 'Village 1; Village 2', '', ''],
+        ];
+        const csv = templateRows.map(row => row.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url; link.download = `gp-format.csv`;
+        document.body.appendChild(link); link.click();
+        document.body.removeChild(link); URL.revokeObjectURL(url);
+    };
+
+    return (
+        <div className="glass-card rounded-3xl p-5 border border-emerald-100 order-1">
+            <div className="flex flex-col xl:flex-row xl:items-start xl:justify-between gap-4 mb-5">
+                <div>
+                    <div className="flex items-center gap-2">
+                        <MapPinned size={17} className="text-emerald-600" />
+                        <h2 className="font-black text-slate-800 dark:text-white">GP Visit Coverage</h2>
+                    </div>
+                    <p className="text-xs text-slate-500 mt-1">
+                        {district} | {data.summary.total_gps || 0} Gram Panchayats across {(data.blocks || []).length} blocks.
+                    </p>
+                </div>
+                <div className="flex flex-col md:flex-row flex-wrap gap-2 xl:justify-end">
+                    <select
+                        value={district} onChange={e => onDistrictChange(e.target.value)}
+                        className="px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-bold text-slate-700"
+                    >
+                        {(data.districts?.length ? data.districts : [district]).map(item => (
+                            <option key={item} value={item}>{item}</option>
+                        ))}
+                    </select>
+                    <button onClick={downloadTemplate} className="px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-bold text-slate-700 inline-flex items-center justify-center gap-1.5">
+                        <Download size={14} /> Download format
+                    </button>
+                    <label className={`px-3 py-2.5 rounded-xl border border-emerald-200 bg-emerald-50 text-sm font-bold text-emerald-700 inline-flex items-center justify-center gap-1.5 cursor-pointer ${importing ? 'opacity-60 pointer-events-none' : ''}`}>
+                        <Upload size={14} /> {importing ? 'Replacing...' : 'Replace GP CSV'}
+                        <input type="file" accept=".csv,text/csv" className="hidden" onChange={onImportCsv} disabled={importing} />
+                    </label>
+                </div>
+                <div className="grid grid-cols-2 md:grid-cols-5 gap-2 min-w-0 xl:min-w-[650px]">
+                    <div className="rounded-2xl border border-slate-200 bg-white p-3">
+                        <p className="text-[11px] uppercase tracking-widest font-black text-slate-400">Coverage</p>
+                        <p className="text-2xl font-black text-slate-800">{data.summary.coverage_pct || 0}%</p>
+                    </div>
+                    <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-3">
+                        <p className="text-[11px] uppercase tracking-widest font-black text-emerald-600">Visited</p>
+                        <p className="text-2xl font-black text-emerald-700">{data.summary.visited_gps || 0}</p>
+                    </div>
+                    <div className="rounded-2xl border border-rose-200 bg-rose-50 p-3">
+                        <p className="text-[11px] uppercase tracking-widest font-black text-rose-600">Action Needed</p>
+                        <p className="text-2xl font-black text-rose-700">{actionNeededCount}</p>
+                    </div>
+                    <div className="rounded-2xl border border-teal-200 bg-teal-50 p-3">
+                        <p className="text-[11px] uppercase tracking-widest font-black text-teal-600">Legacy</p>
+                        <p className="text-2xl font-black text-teal-700">{data.summary.legacy_gps || 0}</p>
+                    </div>
+                    <div className="rounded-2xl border border-orange-200 bg-orange-50 p-3">
+                        <p className="text-[11px] uppercase tracking-widest font-black text-orange-600">90+ days</p>
+                        <p className="text-2xl font-black text-orange-700">{data.summary.stale_gps || 0}</p>
+                    </div>
+                </div>
+            </div>
+
+            <div className="grid xl:grid-cols-[1.08fr_0.92fr] gap-4">
+                <div className="rounded-2xl border border-slate-200 bg-white p-4">
+                    <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 mb-3">
+                        <div className="flex items-center justify-between gap-3">
+                            <div>
+                                <p className="text-[11px] uppercase tracking-widest font-black text-slate-400">Coverage Journey</p>
+                                <p className="text-sm font-bold text-slate-700">Quick view of what is done, old, and still pending.</p>
+                            </div>
+                            <div className="text-right">
+                                <p className="text-xs font-black text-slate-500">District readiness</p>
+                                <p className="text-xl font-black text-slate-800">{data.summary.coverage_pct || 0}%</p>
+                            </div>
+                        </div>
+                        <div className="mt-3 h-3 rounded-full overflow-hidden bg-white border border-slate-200 flex">
+                            {coverageSegments.map(s => <div key={s.key} className={s.className} style={{ width: `${s.pct}%` }} title={`${s.label}: ${s.value}`} />)}
+                        </div>
+                        <div className="mt-2 flex flex-wrap gap-2">
+                            {coverageSegments.map(s => (
+                                <span key={s.key} className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-600">
+                                    <span className={`w-2.5 h-2.5 rounded-full ${s.className}`} /> {s.label}: {s.value}
+                                </span>
+                            ))}
+                        </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-3 mb-3">
+                        <h3 className="text-sm font-black text-slate-800">Coverage Map</h3>
+                        <div className="flex flex-wrap items-center justify-end gap-2 text-[11px] font-bold text-slate-500">
+                            <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-emerald-600" /> Visited</span>
+                            <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-rose-600" /> Not visited</span>
+                            <span className="text-slate-400">Hover a dot for the GP name; click to select.</span>
+                            <label className="inline-flex items-center gap-1.5 cursor-pointer select-none text-slate-600">
+                                <input type="checkbox" checked={showLabels} onChange={e => setShowLabels(e.target.checked)} className="w-3.5 h-3.5 accent-emerald-600" />
+                                Show GP names
+                            </label>
+                        </div>
+                    </div>
+
+                    <LeafletCoverageMap
+                        points={mapGeoPoints}
+                        selectedSet={selectedSet}
+                        onToggle={toggleGp}
+                        focusKey={`${district}|${filters.block}|${filters.status}|${filters.search.trim().toLowerCase()}`}
+                        showLabels={showLabels}
+                    />
+
+                    <div className="grid md:grid-cols-4 gap-2 mt-3">
+                        {(data.blocks || []).map(block => (
+                            <button
+                                key={block.block}
+                                onClick={() => setFilters(prev => ({ ...prev, block: prev.block === block.block ? 'all' : block.block }))}
+                                className={`text-left rounded-xl border px-3 py-2 hover:border-emerald-200 hover:bg-emerald-50 transition-colors ${filters.block === block.block ? 'border-emerald-300 bg-emerald-50' : 'border-slate-100 bg-slate-50'}`}
+                            >
+                                <p className="text-xs font-black text-slate-700 truncate">{block.block}</p>
+                                <p className="text-[11px] text-slate-500">{block.visited}/{block.total} visited</p>
+                                <div className="mt-1 h-1.5 rounded-full bg-white overflow-hidden">
+                                    <div className="h-full bg-emerald-500" style={{ width: `${block.coverage_pct || 0}%` }} />
+                                </div>
+                            </button>
+                        ))}
+                    </div>
+
+                    <div className="grid lg:grid-cols-2 gap-3 mt-3">
+                        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
+                            <div className="flex items-center gap-2 mb-2">
+                                <AlertTriangle size={14} className="text-amber-700" />
+                                <p className="text-xs font-black uppercase tracking-widest text-amber-700">Blocks Needing Attention</p>
+                            </div>
+                            <div className="space-y-2">
+                                {attentionBlocks.map(block => {
+                                    const need = (block.never || 0) + (block.stale || 0);
+                                    return (
+                                        <button key={block.block} onClick={() => setFilters(prev => ({ ...prev, block: block.block }))} className="w-full rounded-lg bg-white/80 border border-amber-100 px-3 py-2 text-left hover:bg-white">
+                                            <div className="flex items-center justify-between gap-2">
+                                                <p className="text-sm font-black text-slate-800 truncate">{block.block}</p>
+                                                <span className="text-[11px] font-black text-amber-700">{need} to cover</span>
+                                            </div>
+                                            <p className="text-[11px] text-slate-500 mt-0.5">{block.visited}/{block.total} visited</p>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
+                            <div className="flex items-center gap-2 mb-2">
+                                <CheckCircle2 size={14} className="text-emerald-700" />
+                                <p className="text-xs font-black uppercase tracking-widest text-emerald-700">Recent Visit Wins</p>
+                            </div>
+                            <div className="space-y-2">
+                                {recentRows.length === 0 ? (
+                                    <p className="text-xs text-slate-500">No recent GP visits recorded yet.</p>
+                                ) : recentRows.map(row => (
+                                    <div key={row.id} className="rounded-lg bg-white/80 border border-emerald-100 px-3 py-2">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <p className="text-sm font-black text-slate-800 truncate">{row.name}</p>
+                                            <span className="text-[11px] font-bold text-emerald-700">{formatLastVisit(row)}</span>
+                                        </div>
+                                        <p className="text-[11px] text-slate-500 truncate">{row.block}</p>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div className="rounded-2xl border border-slate-200 bg-white p-4 min-w-0">
+                    <div className="flex items-center justify-between gap-2 mb-3">
+                        <h3 className="text-sm font-black text-slate-800">Mark Visits</h3>
+                        <span className="text-xs font-bold text-slate-500">{selectedGpIds.length} selected</span>
+                    </div>
+                    <div className="grid md:grid-cols-3 gap-2 mb-3">
+                        <div className="rounded-xl border border-slate-200 px-3 py-2 flex items-center gap-2 md:col-span-1">
+                            <Search size={14} className="text-slate-400" />
+                            <input value={filters.search} onChange={e => setFilters(prev => ({ ...prev, search: e.target.value }))} placeholder="Search GP" className="w-full text-sm bg-transparent text-slate-700 focus:outline-none" />
+                        </div>
+                        <select value={filters.block} onChange={e => setFilters(prev => ({ ...prev, block: e.target.value }))} className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm text-slate-700">
+                            <option value="all">All blocks</option>
+                            {(data.blocks || []).map(block => <option key={block.block} value={block.block}>{block.block}</option>)}
+                        </select>
+                        <select value={filters.status} onChange={e => setFilters(prev => ({ ...prev, status: e.target.value }))} className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm text-slate-700">
+                            <option value="all">All status</option>
+                            <option value="never">Pending</option>
+                            <option value="stale">90+ days</option>
+                            <option value="legacy">Legacy</option>
+                            <option value="visited">Visited</option>
+                            <option value="recent">Recent</option>
+                        </select>
+                    </div>
+                    <div className="flex flex-wrap gap-2 mb-3">
+                        <button onClick={() => selectVisible('pending')} className="px-3 py-1.5 rounded-lg border border-rose-200 text-rose-700 bg-rose-50 text-xs font-bold inline-flex items-center gap-1"><Filter size={12} /> Select pending</button>
+                        <button onClick={() => selectVisible('all')} className="px-3 py-1.5 rounded-lg border border-slate-200 text-slate-700 bg-white text-xs font-bold inline-flex items-center gap-1"><CheckCircle2 size={12} /> Select visible</button>
+                        <button onClick={clearSelection} className="px-3 py-1.5 rounded-lg border border-slate-200 text-slate-600 bg-white text-xs font-bold inline-flex items-center gap-1"><RotateCcw size={12} /> Clear</button>
+                        <button onClick={() => onClearVisits(selectedGpIds, selectedGpIds.length ? `${selectedGpIds.length} selected GP${selectedGpIds.length === 1 ? '' : 's'}` : '', 'last')} disabled={selectedGpIds.length === 0 || marking} className="px-3 py-1.5 rounded-lg border border-amber-200 text-amber-700 bg-amber-50 text-xs font-bold inline-flex items-center gap-1 disabled:opacity-50"><RotateCcw size={12} /> Undo last</button>
+                        <button onClick={() => onClearVisits(selectedGpIds, selectedGpIds.length ? `${selectedGpIds.length} selected GP${selectedGpIds.length === 1 ? '' : 's'}` : '', 'all')} disabled={selectedGpIds.length === 0 || marking} className="px-3 py-1.5 rounded-lg border border-orange-200 text-orange-700 bg-orange-50 text-xs font-bold inline-flex items-center gap-1 disabled:opacity-50"><Trash2 size={12} /> Clear visits</button>
+                    </div>
+
+                    <div className="max-h-72 overflow-auto rounded-xl border border-slate-200 divide-y divide-slate-100 custom-scrollbar">
+                        {visibleRows.length === 0 ? (
+                            <p className="px-3 py-4 text-sm text-slate-400 italic">No Gram Panchayat matches this filter.</p>
+                        ) : visibleRows.map(row => {
+                            const meta = getCoverageStatusMeta(row.status);
+                            const selected = selectedSet.has(row.id);
+                            return (
+                                <div key={row.id} className={`px-3 py-2.5 flex items-start gap-2 border-l-4 hover:bg-slate-50 ${selected ? 'bg-emerald-50/60' : 'bg-white'} ${row.status === 'recent' ? 'border-l-emerald-400' : row.status === 'visited' ? 'border-l-sky-400' : row.status === 'legacy' ? 'border-l-teal-400' : row.status === 'stale' ? 'border-l-amber-400' : 'border-l-rose-400'}`}>
+                                    <input type="checkbox" checked={selected} onChange={() => toggleGp(row.id)} className="mt-1 w-4 h-4 accent-emerald-600" />
+                                    <button onClick={() => toggleGp(row.id)} className="min-w-0 flex-1 text-left">
+                                        <div className="flex items-center gap-2 min-w-0">
+                                            <p className="text-sm font-black text-slate-800 truncate">{row.name}</p>
+                                            <span className={`px-2 py-0.5 rounded-full border text-[10px] font-black whitespace-nowrap ${meta.chip}`}>{meta.label}</span>
+                                        </div>
+                                        <p className="text-[11px] text-slate-500 truncate">{row.block} | {formatLastVisit(row)}</p>
+                                        {row.sample_villages && <p className="text-[11px] text-slate-400 truncate">Villages: {row.sample_villages}</p>}
+                                    </button>
+                                    {row.visit_count > 0 && (
+                                        <button onClick={() => onClearVisits([row.id], row.name, 'last')} disabled={marking} className="mt-0.5 px-2 py-1.5 rounded-lg border border-amber-200 text-amber-700 bg-amber-50 text-[11px] font-black hover:bg-amber-100 disabled:opacity-50">Undo</button>
+                                    )}
+                                </div>
+                            );
+                        })}
+                    </div>
+
+                    <div className="grid md:grid-cols-[150px_1fr] gap-2 mt-3">
+                        <input type="date" value={visitDate} onChange={e => setVisitDate(e.target.value)} className="px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-800" />
+                        <input value={visitNotes} onChange={e => setVisitNotes(e.target.value)} placeholder="Visit notes" className="px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-800" />
+                    </div>
+                    <div className="grid md:grid-cols-2 gap-2 mt-2">
+                        <button onClick={() => onMarkVisited('exact')} disabled={marking || selectedGpIds.length === 0} className="px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-black hover:bg-emerald-700 disabled:opacity-50 inline-flex items-center justify-center gap-2">
+                            <ClipboardCheck size={15} /> {marking ? 'Saving...' : `Mark ${selectedGpIds.length || ''} Visited`}
+                        </button>
+                        <button onClick={() => onMarkVisited('legacy')} disabled={marking || selectedGpIds.length === 0} className="px-4 py-2.5 rounded-xl bg-teal-700 text-white text-sm font-black hover:bg-teal-800 disabled:opacity-50 inline-flex items-center justify-center gap-2">
+                            <History size={15} /> {marking ? 'Saving...' : 'Legacy Visited'}
+                        </button>
+                    </div>
+
+                    <div className="mt-3 rounded-xl bg-slate-50 border border-slate-100 p-3">
+                        <p className="text-xs font-black uppercase tracking-widest text-slate-400 mb-2">Next Attention</p>
+                        <div className="grid gap-1.5">
+                            {pendingRows.map(row => (
+                                <button key={row.id} onClick={() => toggleGp(row.id)} className="text-left text-xs font-semibold text-slate-700 hover:text-emerald-700 flex items-center gap-2">
+                                    {selectedSet.has(row.id) ? <CheckCircle2 size={13} className="text-emerald-600" /> : <Circle size={13} className="text-slate-300" />}
+                                    <span className="truncate">{row.name} - {row.block}</span>
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
 };
 
 const firstPlaceFromVisitNote = (note) => {
@@ -413,6 +961,14 @@ const FieldVisits = ({ user, onLogout }) => {
     const [scheduleModalOpen, setScheduleModalOpen] = useState(false);
     const [scheduleContext, setScheduleContext] = useState(null);
     const [scheduling, setScheduling] = useState(false);
+    const [coverage, setCoverage] = useState(EMPTY_COVERAGE);
+    const [selectedDistrict, setSelectedDistrict] = useState('Dantewada');
+    const [selectedGpIds, setSelectedGpIds] = useState([]);
+    const [coverageFilters, setCoverageFilters] = useState({ search: '', block: 'all', status: 'all' });
+    const [coverageVisitDate, setCoverageVisitDate] = useState(getTodayInputValue());
+    const [coverageVisitNotes, setCoverageVisitNotes] = useState('');
+    const [markingCoverage, setMarkingCoverage] = useState(false);
+    const [importingCoverage, setImportingCoverage] = useState(false);
     const localNotepadKey = 'field_visit_planning_notepad_v1';
 
     const [form, setForm] = useState({
@@ -430,25 +986,30 @@ const FieldVisits = ({ user, onLogout }) => {
     const loadAll = async () => {
         setLoading(true);
         try {
-            const [rowsRes, deptRes, notesRes, itemsRes, empRes] = await Promise.allSettled([
+            const [rowsRes, deptRes, notesRes, itemsRes, empRes, coverageRes] = await Promise.allSettled([
                 api.getFieldVisitDrafts(),
                 api.getDepartments(),
                 api.getFieldVisitPlanningNotes(),
                 api.getFieldVisitPlanningNoteItems(),
                 api.getEmployees(),
+                api.getFieldVisitCoverage(selectedDistrict),
             ]);
             const rows = rowsRes.status === 'fulfilled' ? (rowsRes.value || []) : [];
             const deptRows = deptRes.status === 'fulfilled' ? (deptRes.value || []) : [];
             const notesData = notesRes.status === 'fulfilled' ? (notesRes.value || {}) : {};
             const noteItems = itemsRes.status === 'fulfilled' ? (itemsRes.value || []) : [];
             const employeeRows = empRes.status === 'fulfilled' ? (empRes.value || []) : [];
+            const coverageData = coverageRes.status === 'fulfilled' ? (coverageRes.value || EMPTY_COVERAGE) : EMPTY_COVERAGE;
 
             setDrafts(rows);
             setDepartments(deptRows);
+            const fallbackHomeBase = getDefaultHomeBase(coverageData?.district || selectedDistrict);
             setPlanningNoteText(notesData?.note_text || '');
-            setHomeBase(notesData?.home_base || 'Collectorate, Dantewada');
+            setHomeBase(notesData?.home_base || fallbackHomeBase);
             setPlanningNoteItems(noteItems?.length ? noteItems : parseNotepadLines(notesData?.note_text || ''));
             setEmployees(employeeRows.filter(emp => emp.is_active !== false));
+            setCoverage(coverageData);
+            if (coverageData?.district) setSelectedDistrict(coverageData.district);
 
             if (notesRes.status !== 'fulfilled' || itemsRes.status !== 'fulfilled') {
                 const cached = window.localStorage.getItem(localNotepadKey);
@@ -456,7 +1017,7 @@ const FieldVisits = ({ user, onLogout }) => {
                     try {
                         const parsed = JSON.parse(cached);
                         const noteText = parsed?.note_text || '';
-                        const base = parsed?.home_base || 'Collectorate, Dantewada';
+                        const base = parsed?.home_base || fallbackHomeBase;
                         if (!notesData?.note_text) setPlanningNoteText(noteText);
                         if (!notesData?.home_base) setHomeBase(base);
                         if (!noteItems?.length) setPlanningNoteItems(parseNotepadLines(noteText));
@@ -472,7 +1033,7 @@ const FieldVisits = ({ user, onLogout }) => {
             });
             setPlanDateById(defaults);
 
-            const failed = [rowsRes, deptRes, notesRes, itemsRes, empRes].some(r => r.status === 'rejected');
+            const failed = [rowsRes, deptRes, notesRes, itemsRes, empRes, coverageRes].some(r => r.status === 'rejected');
             if (failed) {
                 toast.info('Some Field Visit data could not load. Check backend server and refresh.');
             }
@@ -780,6 +1341,98 @@ const FieldVisits = ({ user, onLogout }) => {
         }
     };
 
+    const handleCoverageDistrictChange = async (district) => {
+        setSelectedDistrict(district);
+        setSelectedGpIds([]);
+        setCoverageFilters({ search: '', block: 'all', status: 'all' });
+        try {
+            const updated = await api.getFieldVisitCoverage(district);
+            setCoverage(updated || EMPTY_COVERAGE);
+            if (updated?.district) setSelectedDistrict(updated.district);
+        } catch (e) {
+            toast.error(e?.response?.data?.detail || 'Failed to load district coverage');
+        }
+    };
+
+    const handleCoverageCsvImport = async (event) => {
+        const file = event.target.files?.[0];
+        event.target.value = '';
+        if (!file) return;
+        setImportingCoverage(true);
+        try {
+            const text = await file.text();
+            const rows = parseCsvRows(text);
+            const items = rows.map(row => ({
+                district: cleanText(row.district || row.district_name || selectedDistrict || 'Dantewada'),
+                block: cleanText(row.block || row.block_name || row.janpad || 'Unassigned'),
+                name: cleanText(row.gram_panchayat || row.gp || row.gp_name || row.name),
+                sample_villages: cleanText(row.sample_villages || row.villages || row.village || '').replace(/\s*;\s*/g, ', '),
+                map_x: toNullableNumber(row.map_x || row.x),
+                map_y: toNullableNumber(row.map_y || row.y),
+                latitude: toNullableNumber(row.latitude || row.lat),
+                longitude: toNullableNumber(row.longitude || row.lng || row.lon),
+            })).filter(item => item.name);
+            if (!items.length) { toast.error('CSV must include a gram_panchayat or gp_name column'); return; }
+            const districts = [...new Set(items.map(item => item.district).filter(Boolean))];
+            if (districts.length !== 1) { toast.error('CSV must contain exactly one district for a full master replacement'); return; }
+            const districtLabel = districts[0];
+            if (!window.confirm(`Replace the current GP master with ${items.length} rows for ${districtLabel}? This will remove the old district mapping from the portal.`)) return;
+            const updated = await api.replaceGramPanchayatsMaster({ items, home_base: `Collectorate, ${districtLabel}` });
+            setCoverage(updated || EMPTY_COVERAGE);
+            if (updated?.district) setSelectedDistrict(updated.district);
+            setSelectedGpIds([]);
+            setCoverageFilters({ search: '', block: 'all', status: 'all' });
+            const result = updated?.import_result || {};
+            toast.success(`Replaced GP master with ${result.created || 0} rows for ${districtLabel}`);
+        } catch (e) {
+            toast.error(e?.response?.data?.detail || 'Failed to import GP CSV');
+        } finally {
+            setImportingCoverage(false);
+        }
+    };
+
+    const handleMarkCoverageVisited = async (visitType = 'exact') => {
+        if (!selectedGpIds.length) { toast.error('Select at least one Gram Panchayat'); return; }
+        setMarkingCoverage(true);
+        try {
+            const updated = await api.markFieldVisitCoverage({
+                gp_ids: selectedGpIds,
+                visited_on: visitType === 'legacy' ? null : (coverageVisitDate || todayDate),
+                notes: visitType === 'legacy' ? (coverageVisitNotes || 'Legacy mark: visited before coverage tracking') : coverageVisitNotes,
+                visit_type: visitType,
+            });
+            setCoverage(updated || EMPTY_COVERAGE);
+            if (updated?.district) setSelectedDistrict(updated.district);
+            toast.success(`${selectedGpIds.length} GP${selectedGpIds.length === 1 ? '' : 's'} marked ${visitType === 'legacy' ? 'legacy visited' : 'visited'}`);
+            setSelectedGpIds([]);
+            setCoverageVisitNotes('');
+        } catch (e) {
+            toast.error(e?.response?.data?.detail || 'Failed to mark visit coverage');
+        } finally {
+            setMarkingCoverage(false);
+        }
+    };
+
+    const handleClearCoverageVisits = async (gpIds, label = 'selected GP', clearMode = 'all') => {
+        const ids = (gpIds || []).filter(Boolean);
+        if (!ids.length) { toast.error('Select at least one Gram Panchayat'); return; }
+        const isUndo = clearMode === 'last';
+        if (!window.confirm(`${isUndo ? 'Undo the latest visit mark for' : 'Clear full visit history for'} ${label}?`)) return;
+        setMarkingCoverage(true);
+        try {
+            const updated = await api.clearFieldVisitCoverage({ gp_ids: ids, clear_mode: clearMode });
+            setCoverage(updated || EMPTY_COVERAGE);
+            if (updated?.district) setSelectedDistrict(updated.district);
+            setSelectedGpIds(prev => prev.filter(id => !ids.includes(id)));
+            const deleted = updated?.clear_result?.deleted ?? 0;
+            toast.success(`${isUndo ? 'Undid' : 'Cleared'} ${deleted} visit mark${deleted === 1 ? '' : 's'}`);
+        } catch (e) {
+            toast.error(e?.response?.data?.detail || 'Failed to clear visit coverage');
+        } finally {
+            setMarkingCoverage(false);
+        }
+    };
+
     return (
         <Layout user={user} onLogout={onLogout}>
             <div className="space-y-6 flex flex-col">
@@ -797,6 +1450,25 @@ const FieldVisits = ({ user, onLogout }) => {
                         Open Weekly Planner
                     </button>
                 </div>
+
+                <FieldVisitCoveragePanel
+                    coverage={coverage}
+                    selectedDistrict={selectedDistrict}
+                    onDistrictChange={handleCoverageDistrictChange}
+                    selectedGpIds={selectedGpIds}
+                    setSelectedGpIds={setSelectedGpIds}
+                    filters={coverageFilters}
+                    setFilters={setCoverageFilters}
+                    visitDate={coverageVisitDate}
+                    setVisitDate={setCoverageVisitDate}
+                    visitNotes={coverageVisitNotes}
+                    setVisitNotes={setCoverageVisitNotes}
+                    marking={markingCoverage}
+                    importing={importingCoverage}
+                    onMarkVisited={handleMarkCoverageVisited}
+                    onClearVisits={handleClearCoverageVisits}
+                    onImportCsv={handleCoverageCsvImport}
+                />
 
                 <form onSubmit={handleCreateDraft} className="glass-card rounded-3xl p-5 border border-indigo-100 order-3">
                     <div className="flex items-center gap-2 mb-4">

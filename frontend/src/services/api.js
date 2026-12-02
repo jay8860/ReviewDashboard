@@ -521,6 +521,24 @@ export const api = {
         const res = await axios.post(`${FIELD_VISIT_URL}/suggestions`, data);
         return res.data;
     },
+    getFieldVisitCoverage: async (district = null) => {
+        const params = new URLSearchParams();
+        if (district) params.append('district', district);
+        const res = await axios.get(`${FIELD_VISIT_URL}/coverage?${params.toString()}`);
+        return res.data;
+    },
+    markFieldVisitCoverage: async (data) => {
+        const res = await axios.post(`${FIELD_VISIT_URL}/coverage/mark-visited`, data);
+        return res.data;
+    },
+    clearFieldVisitCoverage: async (data) => {
+        const res = await axios.post(`${FIELD_VISIT_URL}/coverage/clear-visits`, data);
+        return res.data;
+    },
+    replaceGramPanchayatsMaster: async (data) => {
+        const res = await axios.post(`${FIELD_VISIT_URL}/gram-panchayats/replace-master`, data);
+        return res.data;
+    },
 
     // ── To Do List ───────────────────────────────────────────────────────────
     getTodos: async (filters = {}) => {

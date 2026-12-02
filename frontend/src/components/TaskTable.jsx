@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
     Edit2, Trash2, CheckCircle2, Flag, Pin, Calendar, CalendarClock,
     MessageSquare, X, Save, ChevronUp, ChevronDown, ChevronsUpDown, MapPin,
-    Paperclip, Download, Upload, Eye, Lock
+    Paperclip, Download, Upload, Eye, ArchiveX
 } from 'lucide-react';
 import { format, parseISO, differenceInDays } from 'date-fns';
 import EmployeeSearchSelect, { getEmployeeAssignmentLabel } from './EmployeeSearchSelect';
@@ -1199,8 +1199,8 @@ const TaskTable = ({
                                                 <button
                                                     onClick={() => setCloseReasonId(closeReasonId === task.id ? null : task.id)}
                                                     title={task.status === 'Closed' ? 'Reopen Task' : 'Mark Closed'}
-                                                    className={`p-1.5 rounded-lg transition-colors ${task.status === 'Closed' ? 'text-violet-600 bg-violet-100 dark:bg-violet-500/20' : 'text-slate-400 hover:bg-violet-50 dark:hover:bg-violet-500/10 hover:text-violet-600'}`}>
-                                                    <Lock size={13} />
+                                                    className={`p-1.5 rounded-lg transition-colors ${task.status === 'Closed' ? 'text-purple-600 bg-purple-100 dark:bg-purple-500/20' : 'text-slate-400 hover:bg-purple-50 dark:hover:bg-purple-500/10 hover:text-purple-600'}`}>
+                                                    <ArchiveX size={13} />
                                                 </button>
                                                 <AnimatePresence>
                                                     {closeReasonId === task.id && (
@@ -1225,7 +1225,7 @@ const TaskTable = ({
                                                                         {CLOSURE_REASON_PRESETS.map(reason => (
                                                                             <button key={reason}
                                                                                 onClick={() => { handleQuickAction(task.id, { status: 'Closed', completion_date: new Date().toISOString().split('T')[0], closure_reason: reason }); setCloseReasonId(null); }}
-                                                                                className="w-full text-left px-3 py-1.5 rounded-lg text-xs text-slate-600 dark:text-slate-300 hover:bg-violet-50 dark:hover:bg-violet-500/10 hover:text-violet-600 transition-colors">
+                                                                                className="w-full text-left px-3 py-1.5 rounded-lg text-xs text-slate-600 dark:text-slate-300 hover:bg-purple-50 dark:hover:bg-purple-500/10 hover:text-purple-600 transition-colors">
                                                                                 {reason}
                                                                             </button>
                                                                         ))}
