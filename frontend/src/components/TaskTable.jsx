@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
     Edit2, Trash2, CheckCircle2, Flag, Pin, Calendar, CalendarClock,
     MessageSquare, X, Save, ChevronUp, ChevronDown, ChevronsUpDown, MapPin,
-    Paperclip, Download, Upload, Eye, Stamp
+    Paperclip, Download, Upload, Eye, Stamp, Timer
 } from 'lucide-react';
 import { format, parseISO, differenceInDays } from 'date-fns';
 import EmployeeSearchSelect, { getEmployeeAssignmentLabel } from './EmployeeSearchSelect';
@@ -860,7 +860,7 @@ const TaskTable = ({
     return (
         <>
         <div className="overflow-x-auto">
-            <table className="w-full min-w-[1400px] text-sm">
+            <table className="w-full min-w-[1800px] text-sm">
                 <thead>
                     <tr className="border-b-2 border-slate-100 dark:border-white/10 bg-slate-50/50 dark:bg-white/2">
                         {(isAdmin && bulkMode) && (
@@ -874,7 +874,7 @@ const TaskTable = ({
                         <ColHeader label="Task #" sortKey="task_number" currentSort={sort} onSort={handleSort} className="w-24" />
                         <ColHeader label="Due In" sortKey="deadline_date" currentSort={sort} onSort={handleSort} className="w-20" />
                         <ColHeader label="Task / Description" sortKey="description" currentSort={sort} onSort={handleSort} className="min-w-[360px]" />
-                        <ColHeader label="Comments" className="w-72" />
+                        <ColHeader label="Comments" className="min-w-[380px] w-[380px]" />
                         <ColHeader label="Assigned" sortKey="assigned_agency" currentSort={sort} onSort={handleSort} className="w-32" />
                         <ColHeader label="Alloc." sortKey="allocated_date" currentSort={sort} onSort={handleSort} className="w-24" />
                         <ColHeader label="Time" className="w-20" />
@@ -897,6 +897,7 @@ const TaskTable = ({
 
                         const isSelected = selectedIds.includes(task.id);
                         const isCompleted = task.status === 'Completed' || task.status === 'Closed' || !!task.completion_date;
+                        const isProvisional = task.status === 'Provisional Complete';
                         const isPinned = task.is_pinned;
                         const isToday = task.is_today;
                         const isImportant = task.priority === 'High' || task.priority === 'Critical';
@@ -909,6 +910,7 @@ const TaskTable = ({
                             <tr key={task.id}
                                 className={`group transition-colors hover:bg-indigo-50/40 dark:hover:bg-indigo-900/10
                                     ${isSelected ? 'bg-indigo-50 dark:bg-indigo-900/20' : ''}
+                                    ${isProvisional ? 'bg-amber-50/60 dark:bg-amber-900/10' : ''}
                                     ${isCompleted ? 'opacity-60' : ''}
                                 `}>
 
@@ -969,7 +971,7 @@ const TaskTable = ({
                                 </td>
 
                                 {/* Steno Comment */}
-                                <td className="px-3 py-3 w-[22rem] max-w-[22rem]">
+                                <td className="px-3 py-3 min-w-[380px] w-[380px]">
                                     {isBulkEditable ? (
                                         <div className="space-y-1">
                                             <textarea
@@ -1144,13 +1146,65 @@ const TaskTable = ({
                                 {isAdmin && (
                                     <td className="px-3 py-3 relative" ref={scheduleTask?.id === task.id ? scheduleRef : null}>
                                         <div className={`flex items-center gap-0.5 transition-opacity ${scheduleTask?.id === task.id ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}>
-                                            {/* Quick Complete — leftmost for fast access */}
+                                            {/* 1: Quick Complete */}
                                             <button onClick={() => handleQuickAction(task.id, {
                                                 status: isCompleted ? 'Pending' : 'Completed',
                                                 completion_date: isCompleted ? null : new Date().toISOString().split('T')[0]
                                             })} title={isCompleted ? 'Mark Pending' : 'Mark Complete'}
                                                 className={`p-1.5 rounded-lg transition-colors ${isCompleted ? 'text-emerald-600 bg-emerald-50 dark:bg-emerald-500/10' : 'text-slate-400 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 hover:text-emerald-600'}`}>
                                                 <CheckCircle2 size={13} />
+                                            </button>
+
+                                            {/* 2: Mark Closed (Stamp, purple) */}
+                                            <div className="relative">
+                                                <button
+                                                    onClick={() => setCloseReasonId(closeReasonId === task.id ? null : task.id)}
+                                                    title={task.status === 'Closed' ? 'Reopen Task' : 'Mark Closed'}
+                                                    className={`p-1.5 rounded-lg transition-colors ${task.status === 'Closed' ? 'text-purple-600 bg-purple-100 dark:bg-purple-500/20' : 'text-slate-400 hover:bg-purple-50 dark:hover:bg-purple-500/10 hover:text-purple-600'}`}>
+                                                    <Stamp size={13} />
+                                                </button>
+                                                <AnimatePresence>
+                                                    {closeReasonId === task.id && (
+                                                        <motion.div
+                                                            initial={{ opacity: 0, scale: 0.95, y: -4 }}
+                                                            animate={{ opacity: 1, scale: 1, y: 0 }}
+                                                            exit={{ opacity: 0, scale: 0.95, y: -4 }}
+                                                            className="absolute left-0 top-full mt-1 z-50 bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 rounded-2xl shadow-2xl p-3 w-56">
+                                                            {task.status === 'Closed' ? (
+                                                                <>
+                                                                    <p className="text-xs font-black uppercase tracking-widest text-slate-400 mb-2">Reopen Task?</p>
+                                                                    <button
+                                                                        onClick={() => { handleQuickAction(task.id, { status: 'Pending', completion_date: null, closure_reason: null }); setCloseReasonId(null); }}
+                                                                        className="w-full px-3 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 transition-colors">
+                                                                        Yes, Reopen
+                                                                    </button>
+                                                                </>
+                                                            ) : (
+                                                                <>
+                                                                    <p className="text-xs font-black uppercase tracking-widest text-slate-400 mb-2">Closure Reason</p>
+                                                                    <div className="space-y-1">
+                                                                        {CLOSURE_REASON_PRESETS.map(reason => (
+                                                                            <button key={reason}
+                                                                                onClick={() => { handleQuickAction(task.id, { status: 'Closed', completion_date: new Date().toISOString().split('T')[0], closure_reason: reason }); setCloseReasonId(null); }}
+                                                                                className="w-full text-left px-3 py-1.5 rounded-lg text-xs text-slate-600 dark:text-slate-300 hover:bg-purple-50 dark:hover:bg-purple-500/10 hover:text-purple-600 transition-colors">
+                                                                                {reason}
+                                                                            </button>
+                                                                        ))}
+                                                                    </div>
+                                                                </>
+                                                            )}
+                                                        </motion.div>
+                                                    )}
+                                                </AnimatePresence>
+                                            </div>
+
+                                            {/* 3: Provisional Complete (amber/yellow) */}
+                                            <button onClick={() => handleQuickAction(task.id, {
+                                                status: isProvisional ? 'Pending' : 'Provisional Complete',
+                                                completion_date: null
+                                            })} title={isProvisional ? 'Undo Provisional Complete' : 'Mark Provisional Complete (awaiting approval)'}
+                                                className={`p-1.5 rounded-lg transition-colors ${isProvisional ? 'text-amber-600 bg-amber-50 dark:bg-amber-500/10' : 'text-slate-400 hover:bg-amber-50 dark:hover:bg-amber-500/10 hover:text-amber-500'}`}>
+                                                <Timer size={13} />
                                             </button>
 
                                             {/* WhatsApp */}
@@ -1206,49 +1260,6 @@ const TaskTable = ({
                                             >
                                                 <MapPin size={13} />
                                             </button>
-
-                                            {/* Quick Close */}
-                                            <div className="relative">
-                                                <button
-                                                    onClick={() => setCloseReasonId(closeReasonId === task.id ? null : task.id)}
-                                                    title={task.status === 'Closed' ? 'Reopen Task' : 'Mark Closed'}
-                                                    className={`p-1.5 rounded-lg transition-colors ${task.status === 'Closed' ? 'text-purple-600 bg-purple-100 dark:bg-purple-500/20' : 'text-slate-400 hover:bg-purple-50 dark:hover:bg-purple-500/10 hover:text-purple-600'}`}>
-                                                    <Stamp size={13} />
-                                                </button>
-                                                <AnimatePresence>
-                                                    {closeReasonId === task.id && (
-                                                        <motion.div
-                                                            initial={{ opacity: 0, scale: 0.95, y: -4 }}
-                                                            animate={{ opacity: 1, scale: 1, y: 0 }}
-                                                            exit={{ opacity: 0, scale: 0.95, y: -4 }}
-                                                            className="absolute right-0 top-full mt-1 z-50 bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 rounded-2xl shadow-2xl p-3 w-56">
-                                                            {task.status === 'Closed' ? (
-                                                                <>
-                                                                    <p className="text-xs font-black uppercase tracking-widest text-slate-400 mb-2">Reopen Task?</p>
-                                                                    <button
-                                                                        onClick={() => { handleQuickAction(task.id, { status: 'Pending', completion_date: null, closure_reason: null }); setCloseReasonId(null); }}
-                                                                        className="w-full px-3 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 transition-colors">
-                                                                        Yes, Reopen
-                                                                    </button>
-                                                                </>
-                                                            ) : (
-                                                                <>
-                                                                    <p className="text-xs font-black uppercase tracking-widest text-slate-400 mb-2">Closure Reason</p>
-                                                                    <div className="space-y-1">
-                                                                        {CLOSURE_REASON_PRESETS.map(reason => (
-                                                                            <button key={reason}
-                                                                                onClick={() => { handleQuickAction(task.id, { status: 'Closed', completion_date: new Date().toISOString().split('T')[0], closure_reason: reason }); setCloseReasonId(null); }}
-                                                                                className="w-full text-left px-3 py-1.5 rounded-lg text-xs text-slate-600 dark:text-slate-300 hover:bg-purple-50 dark:hover:bg-purple-500/10 hover:text-purple-600 transition-colors">
-                                                                                {reason}
-                                                                            </button>
-                                                                        ))}
-                                                                    </div>
-                                                                </>
-                                                            )}
-                                                        </motion.div>
-                                                    )}
-                                                </AnimatePresence>
-                                            </div>
 
                                             {/* Flag Important */}
                                             <button onClick={() => handleQuickAction(task.id, {

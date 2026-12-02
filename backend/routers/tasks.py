@@ -66,6 +66,8 @@ def _normalize_task_status(value: Optional[str]) -> Optional[str]:
         return "Overdue"
     if text in {"closed", "close", "not feasible", "dropped"}:
         return "Closed"
+    if text in {"provisional complete", "provisional_complete", "provisional", "awaiting approval"}:
+        return "Provisional Complete"
     if text in {"pending", ""}:
         return "Pending"
     return "Pending"

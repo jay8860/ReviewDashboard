@@ -410,6 +410,7 @@ const Tasks = ({ user, onLogout }) => {
     const [sortDir, setSortDir] = useState('asc');
     const [noCommentsOnly, setNoCommentsOnly] = useState(false);
     const [filterHasAttachments, setFilterHasAttachments] = useState(false);
+    const [provisionalOnly, setProvisionalOnly] = useState(false);
     const [currentPage, setCurrentPage] = useState(1);
 
     // Tabs: all | today | important
@@ -477,7 +478,7 @@ const Tasks = ({ user, onLogout }) => {
     useEffect(() => {
         setCurrentPage(1);
         setSelectedIds([]);
-    }, [filterStatus, filterDept, filterAgency, sortBy, sortDir, tab, search, noCommentsOnly, filterHasAttachments]);
+    }, [filterStatus, filterDept, filterAgency, sortBy, sortDir, tab, search, noCommentsOnly, filterHasAttachments, provisionalOnly]);
 
     useEffect(() => {
         const digest = JSON.stringify({
@@ -567,9 +568,12 @@ const Tasks = ({ user, onLogout }) => {
         }
     };
 
-    const displayedTasks = useMemo(() => (
-        noCommentsOnly ? tasks.filter((task) => !hasTaskComment(task)) : tasks
-    ), [tasks, noCommentsOnly]);
+    const displayedTasks = useMemo(() => {
+        let result = tasks;
+        if (provisionalOnly) result = result.filter((t) => t.status === 'Provisional Complete');
+        if (noCommentsOnly) result = result.filter((task) => !hasTaskComment(task));
+        return result;
+    }, [tasks, noCommentsOnly, provisionalOnly]);
 
     const totalPages = Math.max(1, Math.ceil((displayedTasks.length || 0) / PAGE_SIZE));
     const pagedTasks = useMemo(() => {
@@ -1026,6 +1030,18 @@ const Tasks = ({ user, onLogout }) => {
                         title="Show latest allocated tasks first"
                     >
                         Latest
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setProvisionalOnly((prev) => !prev)}
+                        className={`px-4 py-2.5 rounded-full text-sm font-bold transition-colors ${
+                            provisionalOnly
+                                ? 'bg-amber-100 text-amber-700'
+                                : 'bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-amber-50 hover:text-amber-600'
+                        }`}
+                        title="Show tasks marked as Provisional Complete (awaiting your approval)"
+                    >
+                        Provisional
                     </button>
                     <button
                         type="button"

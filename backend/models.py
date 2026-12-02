@@ -13,6 +13,7 @@ class TaskStatus(str, enum.Enum):
     completed = "Completed"
     overdue = "Overdue"
     closed = "Closed"
+    provisional_complete = "Provisional Complete"
 
 class TaskPriority(str, enum.Enum):
     low = "Low"
