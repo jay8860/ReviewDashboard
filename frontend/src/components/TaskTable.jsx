@@ -998,11 +998,12 @@ const TaskTable = ({
                                                         </div>
                                                     </div>
                                                 ) : (
-                                                    <button onClick={() => setStenoId(task.id)}
-                                                        className="w-full text-xs text-slate-500 dark:text-slate-400 text-left hover:text-indigo-600 transition-colors leading-snug"
-                                                        style={CLAMP_TWO_LINES}>
+                                                    <div
+                                                        onClick={() => setStenoId(task.id)}
+                                                        className="cursor-pointer text-xs text-slate-500 dark:text-slate-400 hover:text-indigo-600 transition-colors leading-snug line-clamp-3 select-none"
+                                                    >
                                                         {task.steno_comment}
-                                                    </button>
+                                                    </div>
                                                 )
                                             ) : isAdmin ? (
                                                 <button onClick={() => setStenoId(`edit:${task.id}`)}
