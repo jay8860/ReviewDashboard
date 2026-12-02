@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
     Edit2, Trash2, CheckCircle2, Flag, Pin, Calendar, CalendarClock,
     MessageSquare, X, Save, ChevronUp, ChevronDown, ChevronsUpDown, MapPin,
-    Paperclip, Download, Upload, Eye, Archive
+    Paperclip, Download, Upload, Eye, Lock
 } from 'lucide-react';
 import { format, parseISO, differenceInDays } from 'date-fns';
 import EmployeeSearchSelect, { getEmployeeAssignmentLabel } from './EmployeeSearchSelect';
@@ -874,7 +874,7 @@ const TaskTable = ({
                         <ColHeader label="Task #" sortKey="task_number" currentSort={sort} onSort={handleSort} className="w-24" />
                         <ColHeader label="Due In" sortKey="deadline_date" currentSort={sort} onSort={handleSort} className="w-20" />
                         <ColHeader label="Task / Description" sortKey="description" currentSort={sort} onSort={handleSort} className="min-w-[360px]" />
-                        <ColHeader label="Comments" className="w-[28rem]" />
+                        <ColHeader label="Comments" className="w-72" />
                         <ColHeader label="Assigned" sortKey="assigned_agency" currentSort={sort} onSort={handleSort} className="w-32" />
                         <ColHeader label="Alloc." sortKey="allocated_date" currentSort={sort} onSort={handleSort} className="w-24" />
                         <ColHeader label="Time" className="w-20" />
@@ -969,7 +969,7 @@ const TaskTable = ({
                                 </td>
 
                                 {/* Steno Comment */}
-                                <td className="px-3 py-3 min-w-[260px] max-w-[360px]" ref={stenoId === task.id ? stenoRef : null}>
+                                <td className="px-3 py-3 w-72 max-w-[18rem]" ref={stenoId === task.id ? stenoRef : null}>
                                     {isBulkEditable ? (
                                         <div className="space-y-1">
                                             <textarea
@@ -985,10 +985,10 @@ const TaskTable = ({
                                             )}
                                         </div>
                                     ) : (
-                                        <div className="relative">
+                                        <div className="relative overflow-hidden">
                                             {task.steno_comment ? (
                                                 <button onClick={() => setStenoId(stenoId === task.id ? null : task.id)}
-                                                    className="text-xs text-slate-500 dark:text-slate-400 text-left hover:text-indigo-600 transition-colors leading-snug"
+                                                    className="w-full text-xs text-slate-500 dark:text-slate-400 text-left hover:text-indigo-600 transition-colors leading-snug"
                                                     style={CLAMP_TWO_LINES}>
                                                     {task.steno_comment}
                                                 </button>
@@ -1199,8 +1199,8 @@ const TaskTable = ({
                                                 <button
                                                     onClick={() => setCloseReasonId(closeReasonId === task.id ? null : task.id)}
                                                     title={task.status === 'Closed' ? 'Reopen Task' : 'Mark Closed'}
-                                                    className={`p-1.5 rounded-lg transition-colors ${task.status === 'Closed' ? 'text-violet-500 hover:bg-violet-50 dark:hover:bg-violet-500/10' : 'text-slate-400 hover:bg-violet-50 dark:hover:bg-violet-500/10 hover:text-violet-500'}`}>
-                                                    <Archive size={13} />
+                                                    className={`p-1.5 rounded-lg transition-colors ${task.status === 'Closed' ? 'text-violet-600 bg-violet-100 dark:bg-violet-500/20' : 'text-slate-400 hover:bg-violet-50 dark:hover:bg-violet-500/10 hover:text-violet-600'}`}>
+                                                    <Lock size={13} />
                                                 </button>
                                                 <AnimatePresence>
                                                     {closeReasonId === task.id && (
