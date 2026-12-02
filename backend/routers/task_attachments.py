@@ -1,7 +1,8 @@
 import os
 import uuid
+import logging
 import mimetypes
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
@@ -9,6 +10,7 @@ from database import get_db
 import models
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 # Use the Railway persistent volume so files survive redeploys
 _IS_RAILWAY = any(os.environ.get(k) for k in ("RAILWAY_ENVIRONMENT", "RAILWAY_PROJECT_ID", "RAILWAY_SERVICE_ID"))
@@ -28,12 +30,18 @@ def list_attachments(task_id: int, db: Session = Depends(get_db)):
 
 
 @router.post("/{task_id}/attachments")
-async def upload_attachment(task_id: int, file: UploadFile = File(...), db: Session = Depends(get_db)):
+async def upload_attachment(
+    task_id: int,
+    file: UploadFile = File(...),
+    source: str = Form("telegram"),
+    db: Session = Depends(get_db),
+):
     task = db.query(models.Task).filter(models.Task.id == task_id).first()
     if not task:
         raise HTTPException(status_code=404, detail="Task not found")
 
     content = await file.read()
+    logger.info("Attachment upload task=%s name=%r size=%s source=%s", task_id, file.filename, len(content), source)
     if len(content) > MAX_FILE_SIZE:
         raise HTTPException(status_code=413, detail="File too large (max 25 MB)")
 
@@ -52,7 +60,7 @@ async def upload_attachment(task_id: int, file: UploadFile = File(...), db: Sess
         mime_type=mime,
         file_extension=ext.lstrip(".") if ext else None,
         file_size=len(content),
-        source="portal",
+        source="portal" if source == "portal" else "telegram",
     )
     db.add(att)
     db.commit()

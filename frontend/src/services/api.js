@@ -399,6 +399,7 @@ export const api = {
     uploadTaskAttachment: async (taskId, file) => {
         const fd = new FormData();
         fd.append('file', file);
+        fd.append('source', 'portal');
         const res = await axios.post(`${TASK_URL}/${taskId}/attachments`, fd, {
             headers: { 'Content-Type': 'multipart/form-data' },
         });

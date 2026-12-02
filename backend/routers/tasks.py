@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 from sqlalchemy import func, or_, case
 from pydantic import BaseModel, Field
 from typing import Optional, List
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 import re
 
 from database import get_db
@@ -414,6 +414,11 @@ def create_task(data: TaskCreate, db: Session = Depends(get_db)):
         task_data["task_number"] = generate_task_number(db, task_data.get("assigned_agency"), task_data.get("department_id"))
     if not task_data.get("allocated_date"):
         task_data["allocated_date"] = date.today()
+    deadline = task_data.get("deadline_date")
+    if deadline is None or deadline < task_data["allocated_date"]:
+        days_match = re.search(r"\d+", task_data.get("time_given") or "")
+        days = int(days_match.group()) if days_match else 7
+        task_data["deadline_date"] = task_data["allocated_date"] + timedelta(days=days)
     if task_data.get("completion_date"):
         task_data["status"] = "Completed"
     task = models.Task(**task_data)
