@@ -200,6 +200,18 @@ def apply_non_destructive_migrations():
             ("people_going", "TEXT"),
             ("planner_event_id", "INTEGER"),
         ],
+        "task_attachments": [
+            ("source", "VARCHAR DEFAULT 'portal'"),
+            ("telegram_file_id", "VARCHAR"),
+            ("caption", "TEXT"),
+            ("stored_filename", "VARCHAR"),
+            ("file_path", "TEXT"),
+            ("mime_type", "VARCHAR"),
+            ("created_at", "TIMESTAMP"),
+            ("file_url", "TEXT"),
+            ("file_type", "VARCHAR"),
+            ("uploaded_at", "TIMESTAMP"),
+        ],
     }
 
     with engine.begin() as conn:
