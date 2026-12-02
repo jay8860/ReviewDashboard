@@ -928,7 +928,7 @@ const TaskTable = ({
                         <ColHeader label="S.No" className="w-12" />
                         <ColHeader label="Task #" sortKey="task_number" currentSort={sort} onSort={handleSort} className="w-24" />
                         <ColHeader label="Due In" sortKey="deadline_date" currentSort={sort} onSort={handleSort} className="w-20" />
-                        <th className="px-2 py-3 w-14 text-xs font-black uppercase tracking-widest text-slate-400"></th>
+                        <th className="px-2 py-3 w-14 text-xs font-black uppercase tracking-widest text-slate-400 text-center" title="Telegram photo">📷</th>
                         <ColHeader label="Task / Description" sortKey="description" currentSort={sort} onSort={handleSort} className="min-w-[360px]" />
                         <ColHeader label="Comments" className="min-w-[380px] w-[380px]" />
                         <ColHeader label="Assigned" sortKey="assigned_agency" currentSort={sort} onSort={handleSort} className="w-32" />
@@ -1009,6 +1009,7 @@ const TaskTable = ({
                                                 alt="photo"
                                                 className="w-full h-full object-cover"
                                                 loading="lazy"
+                                                onError={e => { e.currentTarget.closest('button').style.display = 'none'; }}
                                             />
                                         </button>
                                     ) : null}

@@ -13,7 +13,10 @@ import models
 router = APIRouter()
 logger = logging.getLogger(__name__)
 
-UPLOAD_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "uploads", "task_attachments")
+# Use the Railway persistent volume so files survive redeploys
+_IS_RAILWAY = any(os.environ.get(k) for k in ("RAILWAY_ENVIRONMENT", "RAILWAY_PROJECT_ID", "RAILWAY_SERVICE_ID"))
+_DATA_DIR = "/app/backend/data" if _IS_RAILWAY else os.path.join(os.path.dirname(os.path.dirname(__file__)), "data")
+UPLOAD_DIR = os.path.join(_DATA_DIR, "uploads", "task_attachments")
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 TASK_NUMBER_RE = re.compile(r'\b([A-Z]{2,5}-\d{2,})\b')
