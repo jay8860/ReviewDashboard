@@ -8,6 +8,7 @@ import re
 
 from database import get_db
 import models
+from attachment_utils import is_bot_photo, visible_attachment_condition
 
 router = APIRouter()
 
@@ -292,26 +293,10 @@ def generate_task_number(db: Session, assigned_agency: Optional[str], department
     return f"{prefix}-{str(seq).zfill(3)}"
 
 
-_IMAGE_EXTS = (".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".heic")
-
-
-def _is_image_attachment(a) -> bool:
-    mime = (a.mime_type or a.file_type or "").lower()
-    if mime.startswith("image/"):
-        return True
-    name = (a.original_filename or a.stored_filename or a.file_url or "").lower().split("?")[0]
-    return name.endswith(_IMAGE_EXTS)
-
-
-def _is_bot_attachment(a) -> bool:
-    # Bot photos are tagged "telegram"; rows from older dashboard versions only carry file_url.
-    return a.source == "telegram" or (not a.file_path and bool(a.file_url))
-
-
 def task_to_dict(t: models.Task) -> dict:
     atts = (t.attachments or []) if hasattr(t, 'attachments') and t.attachments is not None else []
-    att_count = len(atts)
-    first_img = next((a for a in atts if _is_image_attachment(a) and _is_bot_attachment(a)), None)
+    att_count = sum(1 for a in atts if not is_bot_photo(a))
+    first_img = next((a for a in atts if is_bot_photo(a)), None)
     return {
         "id": t.id,
         "task_number": t.task_number,
@@ -419,9 +404,9 @@ def get_tasks(
     if is_pinned is not None:
         q = q.filter(models.Task.is_pinned == is_pinned)
     if has_attachments is True:
-        q = q.filter(models.Task.attachments.any())
+        q = q.filter(models.Task.attachments.any(visible_attachment_condition()))
     elif has_attachments is False:
-        q = q.filter(~models.Task.attachments.any())
+        q = q.filter(~models.Task.attachments.any(visible_attachment_condition()))
     if search:
         search_term = _canonical_text(search) or search
         q = q.filter(or_(

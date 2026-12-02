@@ -3,11 +3,12 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
     Edit2, Trash2, CheckCircle2, Flag, Pin, Calendar, CalendarClock,
     MessageSquare, X, Save, ChevronUp, ChevronDown, ChevronsUpDown, MapPin,
-    Paperclip, Download, Upload, Eye, Stamp, Timer
+    Paperclip, Download, Upload, ExternalLink, Stamp, Timer
 } from 'lucide-react';
 import { format, parseISO, differenceInDays } from 'date-fns';
 import EmployeeSearchSelect, { getEmployeeAssignmentLabel } from './EmployeeSearchSelect';
 import MultiEmployeeSelect, { getTaskAssigneeIds, normalizeAssigneeIds } from './MultiEmployeeSelect';
+import AnchoredPopover from './AnchoredPopover';
 import { api } from '../services/api';
 
 // WhatsApp SVG icon
@@ -110,8 +111,48 @@ const StenoPopup = ({ value, onSave, onClose }) => {
     );
 };
 
-// ── Attachment Viewer Popover ─────────────────────────────────────────────────
-const AttachmentViewerModal = ({ task, anchorRect, onClose }) => {
+// ── Photo popover (Telegram bot photo, opens next to the task) ────────────────
+const PhotoPopover = ({ photo, onClose }) => {
+    const [state, setState] = useState('loading');
+    const url = api.getTaskAttachmentDownloadUrl(photo.taskId, photo.attId);
+    return (
+        <AnchoredPopover anchor={photo.anchor} side="right" onClose={onClose}>
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 px-3 py-2 dark:border-white/10">
+                <p className="truncate text-xs font-black uppercase tracking-widest text-slate-500 dark:text-slate-300">
+                    {photo.taskNumber || 'Task'} · Photo
+                </p>
+                <div className="flex items-center gap-1">
+                    <a href={url} target="_blank" rel="noreferrer" title="Open full size"
+                        className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-indigo-600 dark:hover:bg-white/10">
+                        <ExternalLink size={14} />
+                    </a>
+                    <button type="button" onClick={onClose} title="Close"
+                        className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 dark:hover:bg-white/10">
+                        <X size={15} />
+                    </button>
+                </div>
+            </div>
+            <div className="flex min-h-[180px] min-w-[260px] items-center justify-center bg-slate-900 p-2">
+                {state === 'loading' && <span className="absolute text-xs text-slate-400">Loading…</span>}
+                {state === 'error' ? (
+                    <p className="px-6 py-10 text-center text-xs text-slate-400">Photo file is not available on the server.</p>
+                ) : (
+                    <img
+                        src={url}
+                        alt="Task photo"
+                        onLoad={() => setState('ready')}
+                        onError={() => setState('error')}
+                        className="block rounded-lg object-contain"
+                        style={{ maxWidth: 'min(760px, calc(100vw - 56px))', maxHeight: 'calc(100vh - 110px)' }}
+                    />
+                )}
+            </div>
+        </AnchoredPopover>
+    );
+};
+
+// ── Attachments popover (compliance files uploaded by people; opens next to the task) ──
+const AttachmentViewerModal = ({ task, anchor, onClose }) => {
     const [attachments, setAttachments] = useState([]);
     const [loading, setLoading] = useState(true);
     const [uploading, setUploading] = useState(false);
@@ -122,8 +163,7 @@ const AttachmentViewerModal = ({ task, anchorRect, onClose }) => {
         if (!task) return;
         setLoading(true);
         try {
-            const list = await api.getTaskAttachments(task.id);
-            setAttachments(list);
+            setAttachments(await api.getTaskAttachments(task.id));
         } catch {
             setAttachments([]);
         } finally {
@@ -152,7 +192,7 @@ const AttachmentViewerModal = ({ task, anchorRect, onClose }) => {
         if (!window.confirm(`Delete "${att.original_filename}"?`)) return;
         try {
             await api.deleteTaskAttachment(task.id, att.id);
-            setAttachments(prev => prev.filter(a => a.id !== att.id));
+            setAttachments((prev) => prev.filter((a) => a.id !== att.id));
             if (previewAtt?.id === att.id) setPreviewAtt(null);
         } catch {
             // silent
@@ -163,123 +203,82 @@ const AttachmentViewerModal = ({ task, anchorRect, onClose }) => {
 
     if (!task) return null;
 
-    // Smart popover position: open near the anchor button, within viewport
-    const panelW = 420;
-    const panelMaxH = 480;
-    let posStyle = {};
-    if (anchorRect) {
-        const vw = window.innerWidth;
-        const vh = window.innerHeight;
-        // Horizontal: align right edge to button's right, clamped inside viewport
-        let right = Math.max(8, vw - anchorRect.right);
-        if (vw - right < panelW + 8) right = Math.max(8, vw - panelW - 8);
-
-        const spaceBelow = vh - anchorRect.bottom - 8;
-        const spaceAbove = anchorRect.top - 8;
-        const minUsable = Math.min(panelMaxH, 180);
-
-        if (spaceBelow >= minUsable) {
-            // Open below; cap so it doesn't overflow viewport bottom
-            const top = anchorRect.bottom + 6;
-            const maxH = Math.min(panelMaxH, vh - top - 8);
-            posStyle = { top, right, maxHeight: maxH };
-        } else if (spaceAbove >= minUsable) {
-            // Open above button
-            const maxH = Math.min(panelMaxH, spaceAbove);
-            posStyle = { bottom: vh - anchorRect.top + 6, right, maxHeight: maxH };
-        } else {
-            // Not enough room either way — center in viewport
-            posStyle = { top: Math.max(8, (vh - panelMaxH) / 2), right, maxHeight: Math.min(panelMaxH, vh - 16) };
-        }
-    } else {
-        posStyle = { top: '10vh', left: '50%', transform: 'translateX(-50%)', maxHeight: panelMaxH };
-    }
-
     return (
-        <>
-        {/* Lightweight transparent backdrop to catch outside clicks */}
-        <div className="fixed inset-0 z-[290]" onClick={onClose} />
-        <div
-            className="fixed z-[300] bg-white dark:bg-slate-800 rounded-2xl shadow-2xl flex flex-col border border-slate-200 dark:border-white/10 overflow-hidden"
-            style={{ width: panelW, ...posStyle }}
-            onClick={e => e.stopPropagation()}
-        >
-            {/* Header */}
-            <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-white/10 shrink-0">
-                <div className="min-w-0 flex-1 mr-2">
+        <AnchoredPopover anchor={anchor} side="left" width={440} onClose={onClose}>
+            <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-white/10">
+                <div className="mr-2 min-w-0 flex-1">
                     <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Attachments</p>
-                    <p className="text-xs font-bold text-slate-700 dark:text-slate-200 truncate">{task.task_number} — {task.description || 'Task'}</p>
+                    <p className="truncate text-xs font-bold text-slate-700 dark:text-slate-200">{task.task_number} — {task.description || 'Task'}</p>
                 </div>
-                <div className="flex items-center gap-1.5 shrink-0">
+                <div className="flex shrink-0 items-center gap-1.5">
                     <button
                         type="button"
                         onClick={() => fileInputRef.current?.click()}
                         disabled={uploading}
-                        className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-700 text-white text-xs font-bold hover:bg-indigo-800 disabled:opacity-60 transition-colors"
+                        className="flex items-center gap-1 rounded-lg bg-indigo-700 px-2.5 py-1.5 text-xs font-bold text-white transition-colors hover:bg-indigo-800 disabled:opacity-60"
                     >
                         <Upload size={12} />
                         {uploading ? 'Uploading…' : 'Upload'}
                     </button>
                     <input ref={fileInputRef} type="file" className="hidden" onChange={handleUpload} />
-                    <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-white/10 text-slate-400 transition-colors">
+                    <button onClick={onClose} className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 dark:hover:bg-white/10">
                         <X size={15} />
                     </button>
                 </div>
             </div>
 
-            {/* Inline image preview */}
             {previewAtt && isImage(previewAtt) && (
-                <div className="relative bg-slate-900 flex items-center justify-center shrink-0" style={{ maxHeight: 200 }}>
+                <div className="relative flex shrink-0 items-center justify-center bg-slate-900">
                     <img
                         src={api.getTaskAttachmentDownloadUrl(task.id, previewAtt.id)}
                         alt={previewAtt.original_filename}
-                        className="max-h-48 w-full object-contain"
+                        className="block w-full object-contain"
+                        style={{ maxHeight: 'min(420px, calc(100vh - 220px))' }}
                     />
                     <a
                         href={api.getTaskAttachmentDownloadUrl(task.id, previewAtt.id)}
                         download={previewAtt.original_filename}
-                        className="absolute top-2 right-2 flex items-center gap-1 px-2 py-1 bg-indigo-700 text-white text-xs font-bold rounded-lg hover:bg-indigo-800"
+                        className="absolute right-2 top-2 flex items-center gap-1 rounded-lg bg-indigo-700 px-2 py-1 text-xs font-bold text-white hover:bg-indigo-800"
                     >
                         <Download size={11} /> Download
                     </a>
                 </div>
             )}
 
-            {/* List */}
-            <div className="overflow-y-auto flex-1 p-3 space-y-1.5">
+            <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-3">
                 {loading ? (
-                    <div className="text-center py-8 text-slate-400 text-xs">Loading…</div>
+                    <div className="py-8 text-center text-xs text-slate-400">Loading…</div>
                 ) : attachments.length === 0 ? (
-                    <div className="text-center py-8 text-slate-300 text-xs">No attachments yet.</div>
-                ) : attachments.map(att => (
+                    <div className="py-8 text-center text-xs text-slate-300">No attachments yet. Use Upload to add a file.</div>
+                ) : attachments.map((att) => (
                     <div key={att.id} className="group">
-                        <div className="flex items-center gap-2 p-2.5 rounded-xl border border-slate-100 dark:border-white/10 hover:bg-slate-50 dark:hover:bg-white/5 transition-colors">
+                        <div className="flex items-center gap-2 rounded-xl border border-slate-100 p-2.5 transition-colors hover:bg-slate-50 dark:border-white/10 dark:hover:bg-white/5">
                             {isImage(att) ? (
                                 <button
                                     type="button"
                                     onClick={() => setPreviewAtt(previewAtt?.id === att.id ? null : att)}
-                                    className="shrink-0 w-10 h-10 rounded-lg overflow-hidden border border-slate-200 dark:border-white/10 hover:border-indigo-400 transition-all"
+                                    className="h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-slate-200 transition-all hover:border-indigo-400 dark:border-white/10"
                                     title="Preview"
                                 >
                                     <img
                                         src={api.getTaskAttachmentDownloadUrl(task.id, att.id)}
                                         alt={att.original_filename}
-                                        className="w-full h-full object-cover"
+                                        className="h-full w-full object-cover"
                                         loading="lazy"
                                     />
                                 </button>
                             ) : (
-                                <Paperclip size={14} className="text-slate-400 shrink-0" />
+                                <Paperclip size={14} className="shrink-0 text-slate-400" />
                             )}
-                            <div className="flex-1 min-w-0">
-                                <p className="text-xs font-semibold text-slate-700 dark:text-slate-200 truncate">{att.original_filename}</p>
-                                <p className="text-[10px] text-slate-400">{att.source === 'telegram' ? '📱 Telegram' : '🌐 Portal'}{att.file_size ? ` · ${(att.file_size / 1024).toFixed(1)} KB` : ''}</p>
+                            <div className="min-w-0 flex-1">
+                                <p className="truncate text-xs font-semibold text-slate-700 dark:text-slate-200">{att.original_filename}</p>
+                                <p className="text-[10px] text-slate-400">{att.file_size ? `${(att.file_size / 1024).toFixed(1)} KB` : ''}</p>
                             </div>
-                            <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <div className="flex items-center gap-1">
                                 <a
                                     href={api.getTaskAttachmentDownloadUrl(task.id, att.id)}
                                     download={att.original_filename}
-                                    className="p-1 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-500/10 text-slate-400 hover:text-emerald-600 transition-colors"
+                                    className="rounded-lg p-1 text-slate-400 transition-colors hover:bg-emerald-50 hover:text-emerald-600 dark:hover:bg-emerald-500/10"
                                     title="Download"
                                 >
                                     <Download size={12} />
@@ -287,7 +286,7 @@ const AttachmentViewerModal = ({ task, anchorRect, onClose }) => {
                                 <button
                                     type="button"
                                     onClick={() => handleDelete(att)}
-                                    className="p-1 rounded-lg hover:bg-red-50 dark:hover:bg-red-500/10 text-slate-400 hover:text-red-500 transition-colors"
+                                    className="rounded-lg p-1 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-500/10"
                                     title="Delete"
                                 >
                                     <Trash2 size={12} />
@@ -297,8 +296,7 @@ const AttachmentViewerModal = ({ task, anchorRect, onClose }) => {
                     </div>
                 ))}
             </div>
-        </div>
-        </>
+        </AnchoredPopover>
     );
 };
 
@@ -764,8 +762,8 @@ const TaskTable = ({
     const [savingCells, setSavingCells] = useState({});
     const [scheduleTask, setScheduleTask] = useState(null);
     const [attachmentTask, setAttachmentTask] = useState(null);
-    const [attachmentRect, setAttachmentRect] = useState(null);
-    const [rowPreview, setRowPreview] = useState(null); // { taskId, attId }
+    const [attachmentAnchor, setAttachmentAnchor] = useState(null);
+    const [photoPreview, setPhotoPreview] = useState(null);
     const calendarRef = useRef(null);
     const stenoRef = useRef(null);
     const scheduleRef = useRef(null);
@@ -1012,7 +1010,7 @@ const TaskTable = ({
                                 <td className="px-2 py-3 w-14 align-middle">
                                     {task.first_image_id ? (
                                         <button
-                                            onClick={() => setRowPreview({ taskId: task.id, attId: task.first_image_id })}
+                                            onClick={(e) => { const el = e.currentTarget; setAttachmentTask(null); setPhotoPreview({ taskId: task.id, attId: task.first_image_id, taskNumber: task.task_number, anchor: { el, rowEl: el.closest('tr') } }); }}
                                             className="block w-10 h-10 rounded-lg overflow-hidden border border-slate-200 dark:border-white/10 hover:border-indigo-400 transition-all shadow-sm hover:shadow-md focus:outline-none"
                                         >
                                             <img
@@ -1224,7 +1222,7 @@ const TaskTable = ({
                                 <td className="px-3 py-3">
                                     <button
                                         type="button"
-                                        onClick={(e) => { setAttachmentTask(task); setAttachmentRect(e.currentTarget.getBoundingClientRect()); }}
+                                        onClick={(e) => { const el = e.currentTarget; setPhotoPreview(null); setAttachmentTask(task); setAttachmentAnchor({ el, rowEl: el.closest('tr') }); }}
                                         title={`Attachments (${task.attachment_count || 0})`}
                                         className={`flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold transition-colors ${(task.attachment_count || 0) > 0 ? 'bg-indigo-50 text-indigo-600 hover:bg-indigo-100 dark:bg-indigo-500/10 dark:hover:bg-indigo-500/20' : 'text-slate-300 hover:text-slate-500 hover:bg-slate-50 dark:hover:bg-white/5'}`}
                                     >
@@ -1399,35 +1397,16 @@ const TaskTable = ({
 
         </div>
 
-        {/* Attachment Viewer Popover */}
         {attachmentTask && (
             <AttachmentViewerModal
                 task={attachmentTask}
-                anchorRect={attachmentRect}
-                onClose={() => { setAttachmentTask(null); setAttachmentRect(null); }}
+                anchor={attachmentAnchor}
+                onClose={() => { setAttachmentTask(null); setAttachmentAnchor(null); }}
             />
         )}
 
-        {/* Row Photo Lightbox */}
-        {rowPreview && (
-            <div
-                className="fixed inset-0 z-[400] flex items-center justify-center bg-black/70"
-                onClick={() => setRowPreview(null)}
-            >
-                <div className="relative max-w-3xl max-h-[90vh] rounded-xl overflow-hidden shadow-2xl" onClick={e => e.stopPropagation()}>
-                    <img
-                        src={api.getTaskAttachmentDownloadUrl(rowPreview.taskId, rowPreview.attId)}
-                        alt="Task photo"
-                        className="max-w-full max-h-[85vh] object-contain"
-                    />
-                    <button
-                        onClick={() => setRowPreview(null)}
-                        className="absolute top-2 right-2 p-1 rounded-full bg-black/50 text-white hover:bg-black/80 transition-colors"
-                    >
-                        <X size={16} />
-                    </button>
-                </div>
-            </div>
+        {photoPreview && (
+            <PhotoPopover photo={photoPreview} onClose={() => setPhotoPreview(null)} />
         )}
         </>
     );

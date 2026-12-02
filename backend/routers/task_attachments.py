@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from database import get_db
 import models
+from attachment_utils import is_bot_photo
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -90,7 +91,7 @@ def list_attachments(task_id: int, db: Session = Depends(get_db)):
     task = db.query(models.Task).filter(models.Task.id == task_id).first()
     if not task:
         raise HTTPException(status_code=404, detail="Task not found")
-    return [_att_to_dict(a) for a in task.attachments]
+    return [_att_to_dict(a) for a in task.attachments if not is_bot_photo(a)]
 
 
 @router.post("/{task_id}/attachments")
