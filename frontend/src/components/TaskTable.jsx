@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
     Edit2, Trash2, CheckCircle2, Flag, Pin, Calendar, CalendarClock,
     MessageSquare, X, Save, ChevronUp, ChevronDown, ChevronsUpDown, MapPin,
-    Paperclip, Download, Upload, Eye, ArchiveX
+    Paperclip, Download, Upload, Eye, Stamp
 } from 'lucide-react';
 import { format, parseISO, differenceInDays } from 'date-fns';
 import EmployeeSearchSelect, { getEmployeeAssignmentLabel } from './EmployeeSearchSelect';
@@ -969,7 +969,7 @@ const TaskTable = ({
                                 </td>
 
                                 {/* Steno Comment */}
-                                <td className="px-3 py-3 w-72 max-w-[18rem]" ref={stenoId === task.id ? stenoRef : null}>
+                                <td className="px-3 py-3 w-72 max-w-[18rem]">
                                     {isBulkEditable ? (
                                         <div className="space-y-1">
                                             <textarea
@@ -985,24 +985,36 @@ const TaskTable = ({
                                             )}
                                         </div>
                                     ) : (
-                                        <div className="relative overflow-hidden">
+                                        <div className="relative">
                                             {task.steno_comment ? (
-                                                <button onClick={() => setStenoId(stenoId === task.id ? null : task.id)}
-                                                    className="w-full text-xs text-slate-500 dark:text-slate-400 text-left hover:text-indigo-600 transition-colors leading-snug"
-                                                    style={CLAMP_TWO_LINES}>
-                                                    {task.steno_comment}
-                                                </button>
+                                                stenoId === task.id ? (
+                                                    <div className="space-y-1">
+                                                        <div className="max-h-28 overflow-y-auto text-xs text-slate-600 dark:text-slate-300 leading-snug bg-slate-50 dark:bg-slate-700/50 rounded-lg p-2 border border-slate-200 dark:border-white/10">
+                                                            {task.steno_comment}
+                                                        </div>
+                                                        <div className="flex items-center gap-2">
+                                                            <button onClick={() => setStenoId(null)} className="text-[10px] text-slate-400 hover:text-slate-600 transition-colors">Collapse</button>
+                                                            {isAdmin && <button onClick={() => setStenoId(`edit:${task.id}`)} className="text-[10px] text-indigo-500 hover:text-indigo-700 transition-colors">Edit</button>}
+                                                        </div>
+                                                    </div>
+                                                ) : (
+                                                    <button onClick={() => setStenoId(task.id)}
+                                                        className="w-full text-xs text-slate-500 dark:text-slate-400 text-left hover:text-indigo-600 transition-colors leading-snug"
+                                                        style={CLAMP_TWO_LINES}>
+                                                        {task.steno_comment}
+                                                    </button>
+                                                )
                                             ) : isAdmin ? (
-                                                <button onClick={() => setStenoId(stenoId === task.id ? null : task.id)}
+                                                <button onClick={() => setStenoId(`edit:${task.id}`)}
                                                     className="text-xs text-slate-300 hover:text-indigo-500 transition-colors flex items-center gap-1">
                                                     <MessageSquare size={12} /> Add note
                                                 </button>
                                             ) : <span className="text-slate-300 text-xs">—</span>}
 
                                             <AnimatePresence>
-                                                {stenoId === task.id && isAdmin && (
+                                                {stenoId === `edit:${task.id}` && isAdmin && (
                                                     <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }}
-                                                        className="absolute left-0 top-full mt-1" ref={stenoRef}>
+                                                        className="absolute left-0 top-full mt-1 z-50" ref={stenoRef}>
                                                         <StenoPopup value={task.steno_comment}
                                                             onSave={(text) => handleSteno(task.id, text)}
                                                             onClose={() => setStenoId(null)} />
@@ -1200,7 +1212,7 @@ const TaskTable = ({
                                                     onClick={() => setCloseReasonId(closeReasonId === task.id ? null : task.id)}
                                                     title={task.status === 'Closed' ? 'Reopen Task' : 'Mark Closed'}
                                                     className={`p-1.5 rounded-lg transition-colors ${task.status === 'Closed' ? 'text-purple-600 bg-purple-100 dark:bg-purple-500/20' : 'text-slate-400 hover:bg-purple-50 dark:hover:bg-purple-500/10 hover:text-purple-600'}`}>
-                                                    <ArchiveX size={13} />
+                                                    <Stamp size={13} />
                                                 </button>
                                                 <AnimatePresence>
                                                     {closeReasonId === task.id && (
