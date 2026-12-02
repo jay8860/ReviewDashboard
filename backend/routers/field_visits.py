@@ -30,6 +30,143 @@ GENERIC_ROUTE_WORDS = {
     "priority", "high", "worst", "item", "project", "projects", "general",
 }
 
+DEFAULT_GP_MASTER = [
+    {"block": "Dantewada", "name": "Bade Bacheli", "villages": "Bade Bacheli"},
+    {"block": "Dantewada", "name": "Badekameli", "villages": "Badekameli"},
+    {"block": "Dantewada", "name": "Balpet", "villages": "Balpet, Bhairamband"},
+    {"block": "Dantewada", "name": "Balud", "villages": "Balud"},
+    {"block": "Dantewada", "name": "Bhaisi", "villages": "Porokamel"},
+    {"block": "Dantewada", "name": "Bhansi", "villages": "Bhansi"},
+    {"block": "Dantewada", "name": "Bhogam", "villages": "Bhogam, Purantarai"},
+    {"block": "Dantewada", "name": "Chandenar", "villages": "Chandenar"},
+    {"block": "Dantewada", "name": "Chitalank", "villages": "Chitalank"},
+    {"block": "Dantewada", "name": "Chitaloor", "villages": "Chitaloor"},
+    {"block": "Dantewada", "name": "Degalras", "villages": "Markanar"},
+    {"block": "Dantewada", "name": "Dhurli", "villages": "Dhurli"},
+    {"block": "Dantewada", "name": "Dugeli", "villages": "Dugeli"},
+    {"block": "Dantewada", "name": "Fulnar", "villages": "Fulnar, Muskel"},
+    {"block": "Dantewada", "name": "Gadapal", "villages": "Gadapal"},
+    {"block": "Dantewada", "name": "Gamawada", "villages": "Gamawada"},
+    {"block": "Dantewada", "name": "Ganjenar", "villages": "Ganjenar"},
+    {"block": "Dantewada", "name": "Jaram", "villages": "Jaram, Mendoli"},
+    {"block": "Dantewada", "name": "Kamaloor", "villages": "Basanpur, Kamaloor, Kundeli"},
+    {"block": "Dantewada", "name": "Kawadgaon", "villages": "Dadpal, Dumam, Kawadgaon"},
+    {"block": "Dantewada", "name": "Kawalnar", "villages": "Kawalnar"},
+    {"block": "Dantewada", "name": "Keshpur", "villages": "Keshpur, Midkulnar"},
+    {"block": "Dantewada", "name": "Kumharras", "villages": "Karnjener, Kumharras"},
+    {"block": "Dantewada", "name": "Mangnar", "villages": "Kuper, Mangnar"},
+    {"block": "Dantewada", "name": "Masenar", "villages": "Masenar"},
+    {"block": "Dantewada", "name": "Matenar", "villages": "Matenar, Murkee"},
+    {"block": "Dantewada", "name": "Metapal", "villages": "Metapal, Metapal-2"},
+    {"block": "Dantewada", "name": "Molasnar", "villages": "Kuhchepal, Molasnar, Udela"},
+    {"block": "Dantewada", "name": "Nareli", "villages": "Behnar"},
+    {"block": "Dantewada", "name": "Nerli", "villages": "Nerli"},
+    {"block": "Dantewada", "name": "Netapur", "villages": "Badegodre, Chhotegodre, Netapur"},
+    {"block": "Dantewada", "name": "Padhapur", "villages": "Bainpal, Padhapur, Pinabacheli"},
+    {"block": "Dantewada", "name": "Pandewar", "villages": "Gadapal, Jhirka, Pandewar"},
+    {"block": "Dantewada", "name": "Pondum", "villages": "Pondum"},
+    {"block": "Dantewada", "name": "Pondum-2", "villages": "Pondum-2"},
+    {"block": "Dantewada", "name": "Teknar", "villages": "Teknar"},
+    {"block": "Dantewada", "name": "Toylanka", "villages": "Toylanka"},
+    {"block": "Dantewada", "name": "Tudparas", "villages": "Degalras, Tudparas"},
+    {"block": "Geedam", "name": "Aalnar", "villages": "Alnar, Kurenar, Masodi"},
+    {"block": "Geedam", "name": "Badekarli", "villages": "Badekarli"},
+    {"block": "Geedam", "name": "Badepaneda", "villages": "Badepaneda"},
+    {"block": "Geedam", "name": "Badesurokhi", "villages": "Badesurokhi, Siyanar"},
+    {"block": "Geedam", "name": "Badetumnar", "villages": "Badetumnar"},
+    {"block": "Geedam", "name": "Bangapaal", "villages": "Muhander"},
+    {"block": "Geedam", "name": "Bangapal", "villages": "Bangapal"},
+    {"block": "Geedam", "name": "Bhatpal", "villages": "Bhatpal, Neurnar, Udenar"},
+    {"block": "Geedam", "name": "Binjam", "villages": "Binjam"},
+    {"block": "Geedam", "name": "Bodali", "villages": "Farasmadur, Fundari, Paraspal"},
+    {"block": "Geedam", "name": "Cherpal", "villages": "Cherpal, Chhote Karka, Padmeta"},
+    {"block": "Geedam", "name": "Chhindnar", "villages": "Chhindnar"},
+    {"block": "Geedam", "name": "Chotetumnar", "villages": "Chhotetumar, Kandakarka"},
+    {"block": "Geedam", "name": "Faraspal", "villages": "Faraspal"},
+    {"block": "Geedam", "name": "Ghotpal", "villages": "Ghotpal"},
+    {"block": "Geedam", "name": "Gumalnar", "villages": "Gumalnar, Nelgoda"},
+    {"block": "Geedam", "name": "Gumda", "villages": "Gumda"},
+    {"block": "Geedam", "name": "Gutoli", "villages": "Gutoli, Tarlapal"},
+    {"block": "Geedam", "name": "Haram", "villages": "Haram"},
+    {"block": "Geedam", "name": "Haurnar", "villages": "Haurnar"},
+    {"block": "Geedam", "name": "Hidhpal", "villages": "Balengpal"},
+    {"block": "Geedam", "name": "Hidpal", "villages": "Bhalunala, Hidpal, Norli, Tondama"},
+    {"block": "Geedam", "name": "Hiranar", "villages": "Hiranar"},
+    {"block": "Geedam", "name": "Hitameta", "villages": "Hitameta"},
+    {"block": "Geedam", "name": "Javanga", "villages": "Jaunga"},
+    {"block": "Geedam", "name": "Jhodiyawadam", "villages": "Jhodiyawadam, Kutulnar"},
+    {"block": "Geedam", "name": "Jodatarai", "villages": "Harla, Jodatarai"},
+    {"block": "Geedam", "name": "Karli 2", "villages": "Karli 2"},
+    {"block": "Geedam", "name": "Karli-1", "villages": "Karli-1"},
+    {"block": "Geedam", "name": "Kasoli", "villages": "Budhpadar, Japodi, Kasoli"},
+    {"block": "Geedam", "name": "Katulnar", "villages": "Katulnar, Madhpal"},
+    {"block": "Geedam", "name": "Kaurgaon", "villages": "Kaurgaon"},
+    {"block": "Geedam", "name": "Korkoti", "villages": "Korkoti, Reka"},
+    {"block": "Geedam", "name": "Korlapal", "villages": "Korlapal, Nagphani"},
+    {"block": "Geedam", "name": "Madase", "villages": "Madase"},
+    {"block": "Geedam", "name": "Mofalnar", "villages": "Mofalnar"},
+    {"block": "Geedam", "name": "Muchnar", "villages": "Malemunda, Muchnar"},
+    {"block": "Geedam", "name": "Mustalnar", "villages": "Mustalnar, Salnar"},
+    {"block": "Geedam", "name": "Nagul", "villages": "Hiroli, Nagul"},
+    {"block": "Geedam", "name": "Pahurnar", "villages": "Badekarka, Pahurnar"},
+    {"block": "Geedam", "name": "Ronje", "villages": "Ronje"},
+    {"block": "Geedam", "name": "Samlur", "villages": "Samlur"},
+    {"block": "Geedam", "name": "Tumirgunda", "villages": "Tumirgunda"},
+    {"block": "Geedam", "name": "Upet", "villages": "Purantarai, Upet"},
+    {"block": "Katekalyan", "name": "Badebedma", "villages": "Bade Bedma"},
+    {"block": "Katekalyan", "name": "Badegadam", "villages": "Badegadam, Kidariras, Pratapgir"},
+    {"block": "Katekalyan", "name": "Badegudra", "villages": "Badegudra"},
+    {"block": "Katekalyan", "name": "Badelekhapal", "villages": "Badelekhapal"},
+    {"block": "Katekalyan", "name": "Bengalur", "villages": "Bengalur"},
+    {"block": "Katekalyan", "name": "Bhusaras", "villages": "Bhusaras"},
+    {"block": "Katekalyan", "name": "Chhotegudra", "villages": "Atepal, Chhotegudra, Jihakodata"},
+    {"block": "Katekalyan", "name": "Chikpal", "villages": "Chikpal, Munaga"},
+    {"block": "Katekalyan", "name": "Darva", "villages": "Chhote Gatam"},
+    {"block": "Katekalyan", "name": "Dhanikarka", "villages": "Burdikarka, Dhanikarka, Duvalikarka"},
+    {"block": "Katekalyan", "name": "Edpal", "villages": "Dodpal, Dudhiras, Edpal"},
+    {"block": "Katekalyan", "name": "Gatam", "villages": "Gatam, Mathadi"},
+    {"block": "Katekalyan", "name": "Gudse", "villages": "Gudase"},
+    {"block": "Katekalyan", "name": "Jangampal", "villages": "Chhote Lakhapaal, Jangampal, Tongpal"},
+    {"block": "Katekalyan", "name": "Katekalyan", "villages": "Katekalyan, Lakharas"},
+    {"block": "Katekalyan", "name": "Koriras", "villages": "Chhote Gatam, Koriras"},
+    {"block": "Katekalyan", "name": "Maharakarka", "villages": "Chhotehadma Munda, Mahrakarka"},
+    {"block": "Katekalyan", "name": "Marjum", "villages": "Marjum"},
+    {"block": "Katekalyan", "name": "Mokhpal", "villages": "Mokhpal"},
+    {"block": "Katekalyan", "name": "Parcheli", "villages": "Nadenar, Parcheli"},
+    {"block": "Katekalyan", "name": "Surnar", "villages": "Surnar"},
+    {"block": "Katekalyan", "name": "Tetam", "villages": "Kodripal, Nayanar, Tetam"},
+    {"block": "Katekalyan", "name": "Tumakpal", "villages": "Tumakpal"},
+    {"block": "Kuakonda", "name": "Aranpur", "villages": "Acheli, Aranpur, Mendpal"},
+    {"block": "Kuakonda", "name": "Burgum", "villages": "Burgum, Pujaripal"},
+    {"block": "Kuakonda", "name": "Gadhmiri", "villages": "Gadhmiri"},
+    {"block": "Kuakonda", "name": "Garhmiri", "villages": "Reganar"},
+    {"block": "Kuakonda", "name": "Gongpal", "villages": "Bade Hadhmamunda, Gongpal"},
+    {"block": "Kuakonda", "name": "Gumiyapal", "villages": "Aalnar, Gumiyapal"},
+    {"block": "Kuakonda", "name": "Hiroli", "villages": "Hiroli, Pirnar"},
+    {"block": "Kuakonda", "name": "Hitawar", "villages": "Hitawar"},
+    {"block": "Kuakonda", "name": "Jabeli", "villages": "Jabeli"},
+    {"block": "Kuakonda", "name": "Kadampal", "villages": "Kadampal"},
+    {"block": "Kuakonda", "name": "Kalepal", "villages": "Cholnar, Kalepal"},
+    {"block": "Kuakonda", "name": "Kodenar", "villages": "Kodenar"},
+    {"block": "Kuakonda", "name": "Kuakonda", "villages": "Halbaras, Kuakonda"},
+    {"block": "Kuakonda", "name": "Kutrem", "villages": "Kutrem, Pedka, Taneli"},
+    {"block": "Kuakonda", "name": "Madadi", "villages": "Madadi, Perpa"},
+    {"block": "Kuakonda", "name": "Mahrahaunraar", "villages": "Doriras, Lendra, Mahrahaurnar, Penta"},
+    {"block": "Kuakonda", "name": "Mailawada", "villages": "Mailawada"},
+    {"block": "Kuakonda", "name": "Nahadi", "villages": "Kakdi, Muler, Nahadi"},
+    {"block": "Kuakonda", "name": "Nakulnar", "villages": "Nakulnar"},
+    {"block": "Kuakonda", "name": "Neelavaya", "villages": "Arbe"},
+    {"block": "Kuakonda", "name": "Nilawaya", "villages": "Nilawaya"},
+    {"block": "Kuakonda", "name": "Palnar", "villages": "Palnar"},
+    {"block": "Kuakonda", "name": "Phulpad", "villages": "Pulpad"},
+    {"block": "Kuakonda", "name": "Potli", "villages": "Potli"},
+    {"block": "Kuakonda", "name": "Rewali", "villages": "Barrem, Rewali"},
+    {"block": "Kuakonda", "name": "Samalwar", "villages": "Madkamiras, Samalwar"},
+    {"block": "Kuakonda", "name": "Sameli", "villages": "Madenda, Sameli"},
+    {"block": "Kuakonda", "name": "Shyamgiri", "villages": "Khutepal, Samgiri"},
+    {"block": "Kuakonda", "name": "Tikanpal", "villages": "Tikanpal"},
+]
+
 
 def _normalize_text(value: Optional[str]) -> str:
     return re.sub(r"\s+", " ", (value or "").strip())
@@ -42,6 +179,188 @@ def _normalize_status(value: Optional[str]) -> str:
     if status in {"done", "completed", "complete"}:
         return "Done"
     return "Draft"
+
+
+def _split_sample_villages(value: Optional[str]) -> List[str]:
+    return [_normalize_text(item) for item in re.split(r"[,;]", value or "") if _normalize_text(item)]
+
+
+def _ensure_default_gp_master(db: Session) -> None:
+    updated = db.query(models.GramPanchayat).filter(
+        models.GramPanchayat.district == None
+    ).update({"district": "Dantewada"}, synchronize_session=False)
+    if updated:
+        db.commit()
+
+    has_any_gp = db.query(models.GramPanchayat.id).filter(
+        models.GramPanchayat.is_active == True,
+    ).first()
+    if has_any_gp:
+        return
+
+    for item in DEFAULT_GP_MASTER:
+        villages = _split_sample_villages(item.get("villages"))
+        db.add(models.GramPanchayat(
+            district="Dantewada",
+            block=_normalize_text(item.get("block")) or "Unassigned",
+            name=_normalize_text(item.get("name")),
+            sample_villages=", ".join(villages),
+            village_count=len(villages),
+            is_active=True,
+        ))
+    db.commit()
+
+
+def _gp_status(last_visit: Optional[date], has_legacy_visit: bool = False) -> str:
+    if not last_visit:
+        if has_legacy_visit:
+            return "legacy"
+        return "never"
+    days = (date.today() - last_visit).days
+    if days <= 30:
+        return "recent"
+    if days <= 90:
+        return "visited"
+    return "stale"
+
+
+def _status_label(status: str) -> str:
+    return {
+        "recent": "Visited in last 30 days",
+        "visited": "Visited in last 90 days",
+        "stale": "Not visited in 90+ days",
+        "legacy": "Visited before tracking",
+        "never": "Never visited",
+    }.get(status, "Unknown")
+
+
+def _available_gp_districts(db: Session) -> List[str]:
+    _ensure_default_gp_master(db)
+    rows = db.query(models.GramPanchayat.district).filter(
+        models.GramPanchayat.is_active == True
+    ).group_by(
+        models.GramPanchayat.district
+    ).order_by(
+        models.GramPanchayat.district.asc()
+    ).all()
+    return [row[0] or "Dantewada" for row in rows]
+
+
+def _build_coverage_payload(db: Session, district: Optional[str] = None) -> dict:
+    districts = _available_gp_districts(db)
+    requested_district = _normalize_text(district)
+    selected_district = requested_district if requested_district in districts else None
+    if not selected_district:
+        selected_district = "Dantewada" if "Dantewada" in districts else (districts[0] if districts else "Dantewada")
+
+    gp_rows = db.query(models.GramPanchayat).filter(
+        models.GramPanchayat.is_active == True,
+        models.GramPanchayat.district == selected_district,
+    ).order_by(
+        models.GramPanchayat.block.asc(),
+        models.GramPanchayat.name.asc(),
+    ).all()
+
+    gp_ids = [row.id for row in gp_rows]
+    stats = {}
+    if gp_ids:
+        visit_rows = db.query(models.FieldVisitGPVisit).filter(
+            models.FieldVisitGPVisit.gp_id.in_(gp_ids)
+        ).all()
+        for visit in visit_rows:
+            entry = stats.setdefault(visit.gp_id, {
+                "visit_count": 0,
+                "legacy_count": 0,
+                "last_visit_date": None,
+            })
+            entry["visit_count"] += 1
+            visit_type = (visit.visit_type or visit.source or "exact").lower()
+            if visit_type == "legacy" or (visit.source or "").lower() == "legacy":
+                entry["legacy_count"] += 1
+                continue
+            if visit.visited_on and (entry["last_visit_date"] is None or visit.visited_on > entry["last_visit_date"]):
+                entry["last_visit_date"] = visit.visited_on
+
+    items = []
+    block_summary = defaultdict(lambda: {
+        "block": "",
+        "total": 0,
+        "visited": 0,
+        "never": 0,
+        "recent": 0,
+        "stale": 0,
+        "legacy": 0,
+        "coverage_pct": 0,
+    })
+
+    for row in gp_rows:
+        row_stats = stats.get(row.id, {})
+        visit_count = int(row_stats.get("visit_count") or 0)
+        legacy_count = int(row_stats.get("legacy_count") or 0)
+        last_visit = row_stats.get("last_visit_date")
+        status = _gp_status(last_visit, legacy_count > 0)
+        days_since = (date.today() - last_visit).days if last_visit else None
+        block = row.block or "Unassigned"
+        summary = block_summary[block]
+        summary["block"] = block
+        summary["total"] += 1
+        if visit_count:
+            summary["visited"] += 1
+        else:
+            summary["never"] += 1
+        if status == "recent":
+            summary["recent"] += 1
+        if status == "stale":
+            summary["stale"] += 1
+        if status == "legacy":
+            summary["legacy"] += 1
+
+        items.append({
+            "id": row.id,
+            "district": row.district or selected_district,
+            "block": block,
+            "name": row.name,
+            "sample_villages": row.sample_villages or "",
+            "village_count": row.village_count or 0,
+            "latitude": row.latitude,
+            "longitude": row.longitude,
+            "map_x": row.map_x,
+            "map_y": row.map_y,
+            "visit_count": visit_count,
+            "legacy_visit_count": legacy_count,
+            "last_visit_date": str(last_visit) if last_visit else None,
+            "days_since_last_visit": days_since,
+            "status": status,
+            "status_label": _status_label(status),
+        })
+
+    for summary in block_summary.values():
+        total = summary["total"] or 0
+        visited = summary["visited"] or 0
+        summary["coverage_pct"] = round((visited / total) * 100, 1) if total else 0
+
+    total_gps = len(items)
+    visited_gps = sum(1 for item in items if item["visit_count"] > 0)
+    recent_gps = sum(1 for item in items if item["status"] == "recent")
+    stale_gps = sum(1 for item in items if item["status"] == "stale")
+    legacy_gps = sum(1 for item in items if item["status"] == "legacy")
+    never_gps = total_gps - visited_gps
+
+    return {
+        "district": selected_district,
+        "districts": districts,
+        "summary": {
+            "total_gps": total_gps,
+            "visited_gps": visited_gps,
+            "never_visited_gps": never_gps,
+            "recent_gps": recent_gps,
+            "stale_gps": stale_gps,
+            "legacy_gps": legacy_gps,
+            "coverage_pct": round((visited_gps / total_gps) * 100, 1) if total_gps else 0,
+        },
+        "blocks": sorted(block_summary.values(), key=lambda item: item["block"]),
+        "gram_panchayats": items,
+    }
 
 
 def _get_or_create_planning_note(db: Session) -> models.FieldVisitPlanningNote:
@@ -735,3 +1054,253 @@ def delete_field_visit_draft(draft_id: int, db: Session = Depends(get_db)):
     db.delete(draft)
     db.commit()
     return {"ok": True}
+
+
+# ── GP Coverage Pydantic Models ────────────────────────────────────────────────
+
+class GPVisitMarkPayload(BaseModel):
+    gp_ids: List[int]
+    visited_on: Optional[date] = None
+    notes: Optional[str] = None
+    visit_type: Optional[str] = "exact"
+
+
+class GPVisitClearPayload(BaseModel):
+    gp_ids: List[int]
+    clear_mode: Optional[str] = "all"  # all | last
+
+
+class GramPanchayatUpsertItem(BaseModel):
+    name: str
+    district: Optional[str] = "Dantewada"
+    block: Optional[str] = "Unassigned"
+    sample_villages: Optional[str] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
+    map_x: Optional[float] = None
+    map_y: Optional[float] = None
+
+
+class GramPanchayatBulkUpsertPayload(BaseModel):
+    items: List[GramPanchayatUpsertItem]
+
+
+class GramPanchayatReplacePayload(BaseModel):
+    items: List[GramPanchayatUpsertItem]
+    home_base: Optional[str] = None
+
+
+# ── GP Coverage Routes ─────────────────────────────────────────────────────────
+
+@router.get("/coverage")
+def get_gp_visit_coverage(district: Optional[str] = None, db: Session = Depends(get_db)):
+    return _build_coverage_payload(db, district=district)
+
+
+@router.post("/coverage/mark-visited")
+def mark_gp_visits(data: GPVisitMarkPayload, db: Session = Depends(get_db)):
+    _ensure_default_gp_master(db)
+    gp_ids = sorted({int(gp_id) for gp_id in (data.gp_ids or []) if gp_id})
+    if not gp_ids:
+        raise HTTPException(status_code=400, detail="Select at least one Gram Panchayat")
+    if len(gp_ids) > 500:
+        raise HTTPException(status_code=400, detail="Too many Gram Panchayats selected at once")
+
+    rows = db.query(models.GramPanchayat).filter(
+        models.GramPanchayat.id.in_(gp_ids),
+        models.GramPanchayat.is_active == True,
+    ).all()
+    found_ids = {row.id for row in rows}
+    missing = [gp_id for gp_id in gp_ids if gp_id not in found_ids]
+    if missing:
+        raise HTTPException(status_code=404, detail=f"Gram Panchayat not found: {missing[0]}")
+
+    visit_type = (data.visit_type or "exact").strip().lower()
+    if visit_type not in {"exact", "legacy"}:
+        visit_type = "exact"
+    visited_on = data.visited_on or (date(2000, 1, 1) if visit_type == "legacy" else date.today())
+    notes = _normalize_text(data.notes)
+    for gp_id in gp_ids:
+        db.add(models.FieldVisitGPVisit(
+            gp_id=gp_id,
+            visited_on=visited_on,
+            visit_type=visit_type,
+            notes=notes or None,
+            source="legacy" if visit_type == "legacy" else "manual",
+        ))
+    db.commit()
+    district = rows[0].district if rows else None
+    return _build_coverage_payload(db, district=district)
+
+
+@router.post("/coverage/clear-visits")
+def clear_gp_visits(data: GPVisitClearPayload, db: Session = Depends(get_db)):
+    _ensure_default_gp_master(db)
+    gp_ids = sorted({int(gp_id) for gp_id in (data.gp_ids or []) if gp_id})
+    if not gp_ids:
+        raise HTTPException(status_code=400, detail="Select at least one Gram Panchayat")
+    if len(gp_ids) > 500:
+        raise HTTPException(status_code=400, detail="Too many Gram Panchayats selected at once")
+
+    rows = db.query(models.GramPanchayat).filter(
+        models.GramPanchayat.id.in_(gp_ids),
+        models.GramPanchayat.is_active == True,
+    ).all()
+    found_ids = {row.id for row in rows}
+    missing = [gp_id for gp_id in gp_ids if gp_id not in found_ids]
+    if missing:
+        raise HTTPException(status_code=404, detail=f"Gram Panchayat not found: {missing[0]}")
+
+    clear_mode = (data.clear_mode or "all").strip().lower()
+    deleted = 0
+    if clear_mode == "last":
+        for gp_id in gp_ids:
+            visit = db.query(models.FieldVisitGPVisit).filter(
+                models.FieldVisitGPVisit.gp_id == gp_id
+            ).order_by(
+                models.FieldVisitGPVisit.created_at.desc(),
+                models.FieldVisitGPVisit.id.desc(),
+            ).first()
+            if visit:
+                db.delete(visit)
+                deleted += 1
+    else:
+        deleted = db.query(models.FieldVisitGPVisit).filter(
+            models.FieldVisitGPVisit.gp_id.in_(gp_ids)
+        ).delete(synchronize_session=False)
+
+    db.commit()
+    district = rows[0].district if rows else None
+    payload = _build_coverage_payload(db, district=district)
+    payload["clear_result"] = {"deleted": deleted}
+    return payload
+
+
+@router.post("/gram-panchayats/bulk-upsert")
+def bulk_upsert_gram_panchayats(data: GramPanchayatBulkUpsertPayload, db: Session = Depends(get_db)):
+    incoming = data.items or []
+    if not incoming:
+        raise HTTPException(status_code=400, detail="No Gram Panchayat rows provided")
+    if len(incoming) > 500:
+        raise HTTPException(status_code=400, detail="Too many rows. Please import up to 500 at a time.")
+
+    existing = db.query(models.GramPanchayat).all()
+    by_key = {
+        (
+            _normalize_text(row.district or "Dantewada").lower(),
+            _normalize_text(row.block).lower(),
+            _normalize_text(row.name).lower(),
+        ): row
+        for row in existing
+    }
+
+    updated = 0
+    created = 0
+    first_district = None
+    for item in incoming:
+        name = _normalize_text(item.name)
+        district = _normalize_text(item.district) or "Dantewada"
+        block = _normalize_text(item.block) or "Unassigned"
+        if not name:
+            continue
+        if first_district is None:
+            first_district = district
+        key = (district.lower(), block.lower(), name.lower())
+        sample_villages = _normalize_text(item.sample_villages)
+        village_count = len(_split_sample_villages(sample_villages))
+        row = by_key.get(key)
+        if row:
+            row.district = district
+            row.block = block
+            row.name = name
+            row.sample_villages = sample_villages or row.sample_villages
+            row.village_count = village_count or row.village_count or 0
+            row.latitude = item.latitude
+            row.longitude = item.longitude
+            row.map_x = item.map_x
+            row.map_y = item.map_y
+            row.is_active = True
+            updated += 1
+        else:
+            row = models.GramPanchayat(
+                district=district,
+                block=block,
+                name=name,
+                sample_villages=sample_villages or None,
+                village_count=village_count,
+                latitude=item.latitude,
+                longitude=item.longitude,
+                map_x=item.map_x,
+                map_y=item.map_y,
+                is_active=True,
+            )
+            db.add(row)
+            by_key[key] = row
+            created += 1
+
+    db.commit()
+    payload = _build_coverage_payload(db, district=first_district)
+    payload["import_result"] = {"created": created, "updated": updated}
+    return payload
+
+
+@router.post("/gram-panchayats/replace-master")
+def replace_gram_panchayat_master(data: GramPanchayatReplacePayload, db: Session = Depends(get_db)):
+    incoming = data.items or []
+    if not incoming:
+        raise HTTPException(status_code=400, detail="No Gram Panchayat rows provided")
+    if len(incoming) > 1000:
+        raise HTTPException(status_code=400, detail="Too many rows. Please import up to 1000 at a time.")
+
+    normalized_rows = []
+    seen_keys = set()
+    first_district = None
+    for item in incoming:
+        name = _normalize_text(item.name)
+        district = _normalize_text(item.district) or "Dantewada"
+        block = _normalize_text(item.block) or "Unassigned"
+        if not name:
+            continue
+        key = (district.lower(), block.lower(), name.lower())
+        if key in seen_keys:
+            continue
+        seen_keys.add(key)
+        sample_villages = _normalize_text(item.sample_villages)
+        village_count = len(_split_sample_villages(sample_villages))
+        if first_district is None:
+            first_district = district
+        normalized_rows.append(models.GramPanchayat(
+            district=district,
+            block=block,
+            name=name,
+            sample_villages=sample_villages or None,
+            village_count=village_count,
+            latitude=item.latitude,
+            longitude=item.longitude,
+            map_x=item.map_x,
+            map_y=item.map_y,
+            is_active=True,
+        ))
+
+    if not normalized_rows:
+        raise HTTPException(status_code=400, detail="No valid Gram Panchayat rows found in payload")
+
+    deleted_visits = db.query(models.FieldVisitGPVisit).delete(synchronize_session=False)
+    deleted_gps = db.query(models.GramPanchayat).delete(synchronize_session=False)
+    for row in normalized_rows:
+        db.add(row)
+
+    home_base = _normalize_text(data.home_base)
+    if home_base:
+        planning_note = _get_or_create_planning_note(db)
+        planning_note.home_base = home_base
+
+    db.commit()
+    payload = _build_coverage_payload(db, district=first_district)
+    payload["import_result"] = {
+        "created": len(normalized_rows),
+        "updated": 0,
+        "deleted_gps": deleted_gps,
+        "deleted_visits": deleted_visits,
+    }
+    return payload
