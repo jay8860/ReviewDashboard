@@ -25,8 +25,10 @@ const CLOSURE_REASON_PRESETS = [
     'Already resolved',
     'Transferred to another department',
     'Dropped / Not relevant',
-    'Task is ongoing',
 ];
+
+// Not a closure: it only records the reason and leaves the task open.
+const ONGOING_REASON = 'Task is ongoing';
 
 // ── Due In Badge ───────────────────────────────────────────────────────────────
 const DueInBadge = ({ deadline, completion_date, status }) => {
@@ -758,6 +760,7 @@ const TaskTable = ({
     const [editId, setEditId] = useState(null);
     const [calendarId, setCalendarId] = useState(null);
     const [closeReasonId, setCloseReasonId] = useState(null);
+    const [closeAnchor, setCloseAnchor] = useState(null);
     const [stenoId, setStenoId] = useState(null);
     const [bulkDrafts, setBulkDrafts] = useState({});
     const [savingCells, setSavingCells] = useState({});
@@ -961,6 +964,7 @@ const TaskTable = ({
                         const isSelected = selectedIds.includes(task.id);
                         const isCompleted = task.status === 'Completed' || task.status === 'Closed' || !!task.completion_date;
                         const isProvisional = task.status === 'Provisional Complete';
+                        const isOngoing = task.closure_reason === ONGOING_REASON && task.status !== 'Closed' && !isCompleted;
                         const isPinned = task.is_pinned;
                         const isToday = task.is_today;
                         const isImportant = task.priority === 'High' || task.priority === 'Critical';
@@ -1049,6 +1053,7 @@ const TaskTable = ({
                                             <div className="flex items-center gap-1 flex-wrap">
                                                 {isPinned && <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-700">Important</span>}
                                                 {isToday && <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700">Today</span>}
+                                                {isOngoing && <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-sky-100 text-sky-700">Ongoing</span>}
                                             </div>
                                         </div>
                                     )}
@@ -1248,18 +1253,14 @@ const TaskTable = ({
                                             {/* 2: Mark Closed (Stamp, purple) */}
                                             <div className="relative">
                                                 <button
-                                                    onClick={() => setCloseReasonId(closeReasonId === task.id ? null : task.id)}
+                                                    onClick={(e) => { const el = e.currentTarget; setCloseAnchor({ el, rowEl: el.closest('tr') }); setCloseReasonId(closeReasonId === task.id ? null : task.id); }}
                                                     title={task.status === 'Closed' ? 'Reopen Task' : 'Mark Closed'}
-                                                    className={`p-1.5 rounded-lg transition-colors ${task.status === 'Closed' ? 'text-purple-600 bg-purple-100 dark:bg-purple-500/20' : 'text-slate-400 hover:bg-purple-50 dark:hover:bg-purple-500/10 hover:text-purple-600'}`}>
+                                                    className={`p-1.5 rounded-lg transition-colors ${task.status === 'Closed' ? 'text-purple-600 bg-purple-100 dark:bg-purple-500/20' : isOngoing ? 'text-sky-600 bg-sky-100 dark:bg-sky-500/20' : 'text-slate-400 hover:bg-purple-50 dark:hover:bg-purple-500/10 hover:text-purple-600'}`}>
                                                     <Stamp size={13} />
                                                 </button>
-                                                <AnimatePresence>
-                                                    {closeReasonId === task.id && (
-                                                        <motion.div
-                                                            initial={{ opacity: 0, scale: 0.95, y: -4 }}
-                                                            animate={{ opacity: 1, scale: 1, y: 0 }}
-                                                            exit={{ opacity: 0, scale: 0.95, y: -4 }}
-                                                            className="absolute left-0 top-full mt-1 z-50 bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 rounded-2xl shadow-2xl p-3 w-56">
+                                                {closeReasonId === task.id && closeAnchor && (
+                                                    <AnchoredPopover anchor={closeAnchor} side="left" width={240} onClose={() => setCloseReasonId(null)}>
+                                                        <div className="overflow-y-auto p-3">
                                                             {task.status === 'Closed' ? (
                                                                 <>
                                                                     <p className="text-xs font-black uppercase tracking-widest text-slate-400 mb-2">Reopen Task?</p>
@@ -1271,7 +1272,13 @@ const TaskTable = ({
                                                                 </>
                                                             ) : (
                                                                 <>
-                                                                    <p className="text-xs font-black uppercase tracking-widest text-slate-400 mb-2">Closure Reason</p>
+                                                                    <p className="text-xs font-black uppercase tracking-widest text-slate-400 mb-2">Keep Open</p>
+                                                                    <button
+                                                                        onClick={() => { handleQuickAction(task.id, { closure_reason: isOngoing ? null : ONGOING_REASON }); setCloseReasonId(null); }}
+                                                                        className={`w-full text-left px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${isOngoing ? 'bg-sky-100 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300' : 'text-sky-700 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-sky-500/10'}`}>
+                                                                        {isOngoing ? '✓ Task is ongoing (click to clear)' : ONGOING_REASON}
+                                                                    </button>
+                                                                    <p className="text-xs font-black uppercase tracking-widest text-slate-400 mt-3 mb-2 pt-2 border-t border-slate-100 dark:border-white/10">Closure Reason</p>
                                                                     <div className="space-y-1">
                                                                         {CLOSURE_REASON_PRESETS.map(reason => (
                                                                             <button key={reason}
@@ -1283,9 +1290,9 @@ const TaskTable = ({
                                                                     </div>
                                                                 </>
                                                             )}
-                                                        </motion.div>
-                                                    )}
-                                                </AnimatePresence>
+                                                        </div>
+                                                    </AnchoredPopover>
+                                                )}
                                             </div>
 
                                             {/* 3: Provisional Complete (amber/yellow) */}
