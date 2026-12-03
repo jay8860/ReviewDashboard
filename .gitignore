@@ -30,3 +30,6 @@ Thumbs.db
 *.xcodeproj/xcuserdata/
 *.xcuserdatad/
 *.xcuserstate
+
+# Generated letters/reports (contain beneficiary details; never commit)
+reports/
