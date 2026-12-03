@@ -53,6 +53,7 @@ const CLOSURE_REASON_PRESETS = [
     'Already resolved',
     'Transferred to another department',
     'Dropped / Not relevant',
+    'Task is ongoing',
 ];
 const PRIORITY_OPTIONS = ['Low', 'Normal', 'High', 'Critical'];
 const PAGE_SIZE = 50;

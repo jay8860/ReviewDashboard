@@ -25,6 +25,7 @@ const CLOSURE_REASON_PRESETS = [
     'Already resolved',
     'Transferred to another department',
     'Dropped / Not relevant',
+    'Task is ongoing',
 ];
 
 // ── Due In Badge ───────────────────────────────────────────────────────────────
