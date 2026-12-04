@@ -770,6 +770,7 @@ const TaskTable = ({
     const [photoPreview, setPhotoPreview] = useState(null);
     const calendarRef = useRef(null);
     const stenoRef = useRef(null);
+    const expandedCommentRef = useRef(null);
     const scheduleRef = useRef(null);
 
     // Close popups on outside click
@@ -781,6 +782,19 @@ const TaskTable = ({
         };
         document.addEventListener('mousedown', handler);
         return () => document.removeEventListener('mousedown', handler);
+    }, []);
+
+    // Expanded (read-only) comment: a click anywhere outside it collapses it. Runs on the finished
+    // click (not mouse-down) so the layout shift from collapsing never swallows the user's click.
+    useEffect(() => {
+        const onClick = (e) => {
+            if (!e.target.isConnected || e.target.closest?.('[data-comment-toggle]')) return;
+            setStenoId((prev) => (
+                typeof prev === 'number' && expandedCommentRef.current && !expandedCommentRef.current.contains(e.target) ? null : prev
+            ));
+        };
+        document.addEventListener('click', onClick);
+        return () => document.removeEventListener('click', onClick);
     }, []);
 
     useEffect(() => {
@@ -1079,7 +1093,7 @@ const TaskTable = ({
                                         <div className="relative">
                                             {task.steno_comment ? (
                                                 stenoId === task.id ? (
-                                                    <div className="space-y-1">
+                                                    <div className="space-y-1" ref={expandedCommentRef}>
                                                         <div className="max-h-48 overflow-y-auto text-xs text-slate-600 dark:text-slate-300 leading-snug bg-slate-50 dark:bg-slate-700/50 rounded-lg p-2.5 border border-slate-200 dark:border-white/10 whitespace-pre-wrap">
                                                             {task.steno_comment}
                                                         </div>
@@ -1090,6 +1104,7 @@ const TaskTable = ({
                                                     </div>
                                                 ) : (
                                                     <div
+                                                        data-comment-toggle
                                                         onClick={() => setStenoId(task.id)}
                                                         className="cursor-pointer text-xs text-slate-500 dark:text-slate-400 hover:text-indigo-600 transition-colors leading-snug line-clamp-6 select-none"
                                                     >
