@@ -4,10 +4,10 @@ import { useSearchParams } from 'react-router-dom';
 import {
     ClipboardList, Plus, X, Search, RefreshCw, FileDown,
     CheckCircle2, Clock, AlertTriangle, Flame, List, Calendar,
-    Trash2, CheckSquare, Check, ChevronRight, ChevronDown
+    Trash2, CheckSquare, Check, ChevronRight, ChevronDown, Hourglass
 } from 'lucide-react';
 import Layout from '../components/Layout';
-import TaskTable from '../components/TaskTable';
+import TaskTable, { ONGOING_REASON } from '../components/TaskTable';
 import MultiEmployeeSelect, { getTaskAssigneeIds } from '../components/MultiEmployeeSelect';
 import ConfirmDialog from '../components/ConfirmDialog';
 import { useToast } from '../components/Toast';
@@ -22,7 +22,8 @@ const StatPill = ({ icon: Icon, label, value, color, active = false, onClick }) 
         emerald: 'text-emerald-700 bg-emerald-50 dark:bg-emerald-500/10 dark:text-emerald-400',
         amber: 'text-amber-700 bg-amber-50 dark:bg-amber-500/10 dark:text-amber-400',
         rose: 'text-rose-700 bg-rose-50 dark:bg-rose-500/10 dark:text-rose-400',
-        orange: 'text-orange-700 bg-orange-50 dark:bg-orange-500/10 dark:text-orange-400'
+        orange: 'text-orange-700 bg-orange-50 dark:bg-orange-500/10 dark:text-orange-400',
+        sky: 'text-sky-700 bg-sky-50 dark:bg-sky-500/10 dark:text-sky-400'
     };
     return (
         <button
@@ -45,6 +46,8 @@ const StatPill = ({ icon: Icon, label, value, color, active = false, onClick }) 
 };
 
 const STATUS_OPTIONS = ['Pending', 'Completed', 'Overdue', 'Closed'];
+// Pending/Overdue views leave out tasks marked "Task is ongoing" (they have their own tile).
+const OPEN_STATUS_FILTERS = ['Pending,Overdue', 'Pending', 'Overdue'];
 
 const CLOSURE_REASON_PRESETS = [
     'Not feasible as per rules',
@@ -389,7 +392,7 @@ const Tasks = ({ user, onLogout }) => {
     const initialTab = ['all', 'today', 'important'].includes(initialTabParam) ? initialTabParam : 'all';
     const initialStatusParam = searchParams.get('status');
     const [tasks, setTasks] = useState([]);
-    const [stats, setStats] = useState({ total: 0, completed: 0, pending: 0, overdue: 0, important: 0 });
+    const [stats, setStats] = useState({ total: 0, completed: 0, pending: 0, overdue: 0, important: 0, ongoing: 0 });
     const [departments, setDepartments] = useState([]);
     const [agencies, setAgencies] = useState([]);
     const [employees, setEmployees] = useState([]);
@@ -420,6 +423,7 @@ const Tasks = ({ user, onLogout }) => {
         if (filterStatus === 'Completed') return 'completed';
         if (filterStatus === 'Pending,Overdue') return 'pending';
         if (filterStatus === 'Overdue') return 'overdue';
+        if (filterStatus === 'Ongoing') return 'ongoing';
         if (tab === 'all' && !filterStatus) return 'total';
         return null;
     }, [filterStatus, tab]);
@@ -443,6 +447,13 @@ const Tasks = ({ user, onLogout }) => {
 
     const buildFilters = useCallback(() => {
         const filters = { status: filterStatus, search, department_id: filterDept, agency: filterAgency, sortBy, sortDir };
+        if (filterStatus === 'Ongoing') {
+            // "Ongoing" is its own bucket: open tasks marked "Task is ongoing".
+            filters.status = 'Pending,Overdue';
+            filters.ongoing = true;
+        } else if (OPEN_STATUS_FILTERS.includes(filterStatus)) {
+            filters.ongoing = false;
+        }
         if (tab === 'today') filters.is_today = true;
         if (filterHasAttachments) filters.has_attachments = true;
         return filters;
@@ -486,6 +497,7 @@ const Tasks = ({ user, onLogout }) => {
             pending: stats.pending,
             overdue: stats.overdue,
             important: stats.important,
+            ongoing: stats.ongoing,
         });
         statsDigestRef.current = digest;
     }, [stats]);
@@ -551,6 +563,11 @@ const Tasks = ({ user, onLogout }) => {
         if (key === 'overdue') {
             setTab('all');
             setFilterStatus('Overdue');
+            return;
+        }
+        if (key === 'ongoing') {
+            setTab('all');
+            setFilterStatus('Ongoing');
         }
     };
 
@@ -646,7 +663,14 @@ const Tasks = ({ user, onLogout }) => {
         setTasks((prev) => prev.map((row) => (row.id === id ? optimistic : row)));
         try {
             const updated = await api.updateTask(id, patch);
-            setTasks((prev) => prev.map((row) => (row.id === id ? updated : row)));
+            // Marking/clearing "Task is ongoing" moves the task between the Ongoing tile and Pending/Overdue.
+            const nowOngoing = updated.closure_reason === ONGOING_REASON && !updated.completion_date
+                && ['Pending', 'Overdue', 'In Progress'].includes(updated.status);
+            const leavesThisView = (filterStatus === 'Ongoing' && !nowOngoing)
+                || (OPEN_STATUS_FILTERS.includes(filterStatus) && nowOngoing);
+            setTasks((prev) => (leavesThisView
+                ? prev.filter((row) => row.id !== id)
+                : prev.map((row) => (row.id === id ? updated : row))));
             const refreshedStats = await api.getTaskStats();
             setStats(refreshedStats);
         } catch (err) {
@@ -981,6 +1005,14 @@ const Tasks = ({ user, onLogout }) => {
                     onClick={() => applyStatFilter('overdue')}
                 />
                 <StatPill
+                    label="Ongoing"
+                    value={stats.ongoing ?? 0}
+                    icon={Hourglass}
+                    color="sky"
+                    active={activeStat === 'ongoing'}
+                    onClick={() => applyStatFilter('ongoing')}
+                />
+                <StatPill
                     label="Important"
                     value={stats.important}
                     icon={Flame}
@@ -1016,6 +1048,7 @@ const Tasks = ({ user, onLogout }) => {
                         className="px-4 py-2.5 rounded-full bg-slate-50 dark:bg-slate-900 border-none text-sm font-bold text-slate-600 dark:text-slate-300 focus:ring-2 focus:ring-indigo-500/20 cursor-pointer">
                         <option value="">All Statuses</option>
                         <option value="Pending,Overdue">Open (Pending + Overdue)</option>
+                        <option value="Ongoing">Ongoing</option>
                         {STATUS_OPTIONS.map(s => <option key={s}>{s}</option>)}
                     </select>
 

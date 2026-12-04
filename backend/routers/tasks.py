@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session, joinedload, selectinload
-from sqlalchemy import func, or_, case
+from sqlalchemy import and_, func, or_, case
 from pydantic import BaseModel, Field
 from typing import Optional, List
 from datetime import date, datetime, timedelta
@@ -293,6 +293,18 @@ def generate_task_number(db: Session, assigned_agency: Optional[str], department
     return f"{prefix}-{str(seq).zfill(3)}"
 
 
+ONGOING_REASON = "Task is ongoing"
+
+
+def ongoing_condition():
+    """Open tasks the user has marked "Task is ongoing" — tracked separately from Pending/Overdue."""
+    return and_(
+        func.coalesce(models.Task.closure_reason, "") == ONGOING_REASON,  # null-safe so ~ works
+        models.Task.completion_date == None,
+        or_(models.Task.status == None, models.Task.status.in_(["Pending", "Overdue", "In Progress"])),
+    )
+
+
 def task_to_dict(t: models.Task) -> dict:
     atts = (t.attachments or []) if hasattr(t, 'attachments') and t.attachments is not None else []
     att_count = sum(1 for a in atts if not is_bot_photo(a))
@@ -375,6 +387,7 @@ def get_tasks(
     is_today: Optional[bool] = None,
     is_pinned: Optional[bool] = None,
     has_attachments: Optional[bool] = None,
+    ongoing: Optional[bool] = None,
     search: Optional[str] = None,
     sort_by: Optional[str] = "deadline_date",
     sort_dir: Optional[str] = "asc",
@@ -403,6 +416,10 @@ def get_tasks(
         q = q.filter(models.Task.is_today == is_today)
     if is_pinned is not None:
         q = q.filter(models.Task.is_pinned == is_pinned)
+    if ongoing is True:
+        q = q.filter(ongoing_condition())
+    elif ongoing is False:
+        q = q.filter(~ongoing_condition())
     if has_attachments is True:
         q = q.filter(models.Task.attachments.any(visible_attachment_condition()))
     elif has_attachments is False:
@@ -471,11 +488,14 @@ def get_stats(db: Session = Depends(get_db)):
     ).scalar()
     pending = db.query(func.count(models.Task.id)).filter(
         models.Task.completion_date == None,
-        or_(models.Task.status == None, models.Task.status != "Completed")
+        or_(models.Task.status == None, models.Task.status != "Completed"),
+        ~ongoing_condition(),
     ).scalar()
     overdue = db.query(func.count(models.Task.id)).filter(
-        models.Task.status == "Overdue", models.Task.completion_date == None
+        models.Task.status == "Overdue", models.Task.completion_date == None,
+        ~ongoing_condition(),
     ).scalar()
+    ongoing_count = db.query(func.count(models.Task.id)).filter(ongoing_condition()).scalar()
     important = db.query(func.count(models.Task.id)).filter(
         models.Task.priority.in_(["High", "Critical"]), models.Task.completion_date == None
     ).scalar()
@@ -483,7 +503,7 @@ def get_stats(db: Session = Depends(get_db)):
     by_agency = _aggregate_agencies(agency_tasks, include_unassigned=True)
     return {
         "total": total, "completed": completed, "pending": pending,
-        "overdue": overdue, "important": important,
+        "overdue": overdue, "important": important, "ongoing": ongoing_count,
         "by_agency": by_agency,
     }
 

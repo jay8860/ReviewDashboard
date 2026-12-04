@@ -357,6 +357,7 @@ export const api = {
         if (filters.is_today !== undefined) params.append('is_today', filters.is_today);
         if (filters.is_pinned !== undefined) params.append('is_pinned', filters.is_pinned);
         if (filters.has_attachments !== undefined) params.append('has_attachments', filters.has_attachments);
+        if (filters.ongoing !== undefined) params.append('ongoing', filters.ongoing);
         params.append('t', Date.now());
         const res = await axios.get(`${TASK_URL}/?${params.toString()}`);
         return res.data;

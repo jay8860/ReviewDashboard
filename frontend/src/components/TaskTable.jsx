@@ -28,7 +28,7 @@ const CLOSURE_REASON_PRESETS = [
 ];
 
 // Not a closure: it only records the reason and leaves the task open.
-const ONGOING_REASON = 'Task is ongoing';
+export const ONGOING_REASON = 'Task is ongoing';
 
 // ── Due In Badge ───────────────────────────────────────────────────────────────
 const DueInBadge = ({ deadline, completion_date, status }) => {
