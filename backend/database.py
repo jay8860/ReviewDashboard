@@ -432,6 +432,21 @@ def apply_non_destructive_migrations():
                     END $$;
                 """))
 
+    _reopen_ongoing_tasks_closed_by_old_version()
+
+
+def _reopen_ongoing_tasks_closed_by_old_version():
+    """"Task is ongoing" once closed the task (and stamped a completion date), which made it count as
+    Completed. Ongoing tasks are open, so put any such rows back to Pending (idempotent)."""
+    try:
+        with engine.begin() as conn:
+            conn.execute(text(
+                "UPDATE tasks SET status = 'Pending', completion_date = NULL "
+                "WHERE closure_reason = 'Task is ongoing' AND status = 'Closed'"
+            ))
+    except Exception as exc:
+        print(f"Warning: could not reopen ongoing tasks: {exc}")
+
 
 def get_db():
     db = SessionLocal()

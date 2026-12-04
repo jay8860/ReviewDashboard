@@ -408,6 +408,10 @@ export const api = {
     },
     getTaskAttachmentDownloadUrl: (taskId, attId) =>
         `${BASE_URL}/api/tasks/${taskId}/attachments/${attId}/download`,
+    downloadTaskAttachmentBlob: async (taskId, attId) => {
+        const res = await axios.get(`${TASK_URL}/${taskId}/attachments/${attId}/download`, { responseType: 'blob' });
+        return res.data;
+    },
     deleteTaskAttachment: async (taskId, attId) => {
         const res = await axios.delete(`${TASK_URL}/${taskId}/attachments/${attId}`);
         return res.data;

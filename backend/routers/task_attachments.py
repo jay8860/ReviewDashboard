@@ -218,6 +218,7 @@ def delete_attachment(task_id: int, att_id: int, db: Session = Depends(get_db)):
 
 def _att_to_dict(a: models.TaskAttachment) -> dict:
     return {
+        "file_available": bool(_resolve_attachment_path(a)) or (a.file_url or "").lower().startswith(("http://", "https://")),
         "id": a.id,
         "task_id": a.task_id,
         "original_filename": a.original_filename,

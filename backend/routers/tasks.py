@@ -597,6 +597,10 @@ def update_task(task_id: int, data: TaskUpdate, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Task not found")
     payload = data.dict(exclude_unset=True)
     _normalize_assignee_payload(db, payload, task)
+    if payload.get("closure_reason") == ONGOING_REASON and payload.get("status") in ("Closed", "Completed"):
+        # "Task is ongoing" never closes or completes a task: keep status/completion as they are.
+        payload.pop("status", None)
+        payload.pop("completion_date", None)
     if "status" in payload:
         payload["status"] = _normalize_task_status(payload.get("status"))
 

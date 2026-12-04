@@ -160,6 +160,7 @@ const AttachmentViewerModal = ({ task, anchor, onClose }) => {
     const [loading, setLoading] = useState(true);
     const [uploading, setUploading] = useState(false);
     const [previewAtt, setPreviewAtt] = useState(null);
+    const [notice, setNotice] = useState('');
     const fileInputRef = useRef(null);
 
     const load = useCallback(async () => {
@@ -203,6 +204,25 @@ const AttachmentViewerModal = ({ task, anchor, onClose }) => {
     };
 
     const isImage = (att) => (att.mime_type || '').startsWith('image/');
+
+    // Download through the API so a missing file shows a clear message instead of
+    // saving a small error text under a ".pdf" name (which then cannot be opened).
+    const handleDownload = async (att) => {
+        setNotice('');
+        try {
+            const blob = await api.downloadTaskAttachmentBlob(task.id, att.id);
+            const url = URL.createObjectURL(new Blob([blob], { type: att.mime_type || blob.type || 'application/octet-stream' }));
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = att.original_filename || 'attachment';
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 10000);
+        } catch {
+            setNotice(`“${att.original_filename}” is not available on the server. Please upload it again.`);
+        }
+    };
 
     if (!task) return null;
 
@@ -248,6 +268,9 @@ const AttachmentViewerModal = ({ task, anchor, onClose }) => {
                 </div>
             )}
 
+            {notice && (
+                <p className="shrink-0 border-b border-rose-100 bg-rose-50 px-4 py-2 text-xs font-semibold text-rose-700 dark:border-rose-500/20 dark:bg-rose-500/10 dark:text-rose-300">{notice}</p>
+            )}
             <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-3">
                 {loading ? (
                     <div className="py-8 text-center text-xs text-slate-400">Loading…</div>
@@ -275,17 +298,22 @@ const AttachmentViewerModal = ({ task, anchor, onClose }) => {
                             )}
                             <div className="min-w-0 flex-1">
                                 <p className="truncate text-xs font-semibold text-slate-700 dark:text-slate-200">{att.original_filename}</p>
-                                <p className="text-[10px] text-slate-400">{att.file_size ? `${(att.file_size / 1024).toFixed(1)} KB` : ''}</p>
+                                {att.file_available === false ? (
+                                    <p className="text-[10px] font-semibold text-rose-500">File missing on server — please upload it again</p>
+                                ) : (
+                                    <p className="text-[10px] text-slate-400">{att.file_size ? `${(att.file_size / 1024).toFixed(1)} KB` : ''}</p>
+                                )}
                             </div>
                             <div className="flex items-center gap-1">
-                                <a
-                                    href={api.getTaskAttachmentDownloadUrl(task.id, att.id)}
-                                    download={att.original_filename}
-                                    className="rounded-lg p-1 text-slate-400 transition-colors hover:bg-emerald-50 hover:text-emerald-600 dark:hover:bg-emerald-500/10"
-                                    title="Download"
+                                <button
+                                    type="button"
+                                    onClick={() => handleDownload(att)}
+                                    disabled={att.file_available === false}
+                                    className="rounded-lg p-1 text-slate-400 transition-colors hover:bg-emerald-50 hover:text-emerald-600 disabled:cursor-not-allowed disabled:opacity-30 dark:hover:bg-emerald-500/10"
+                                    title={att.file_available === false ? 'File missing on server' : 'Download'}
                                 >
                                     <Download size={12} />
-                                </a>
+                                </button>
                                 <button
                                     type="button"
                                     onClick={() => handleDelete(att)}
