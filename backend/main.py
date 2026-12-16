@@ -10,7 +10,7 @@ import models
 from seed_auth import seed_admin
 from seed_departments import seed_departments_and_agenda
 from seed_employees import seed_special_employees
-from routers import auth, departments, reviews, tasks, planner, employees, field_visits, todos, analytics, backup, task_attachments, telegram, agent_api
+from routers import auth, departments, reviews, tasks, planner, employees, field_visits, todos, analytics, backup, task_attachments, telegram, agent_api, oauth, mcp_server
 
 # Startup environment validation
 _DEFAULT_SECRET_KEY = "governance-dashboard-secret-key-change-in-production"
@@ -72,6 +72,8 @@ app.include_router(backup.router, prefix="/api/backup", tags=["backup"])
 app.include_router(task_attachments.router, prefix="/api/tasks", tags=["task-attachments"])
 app.include_router(telegram.router, prefix="/api/telegram", tags=["telegram"])
 app.include_router(agent_api.router, prefix="/api/agent", tags=["agent"])
+app.include_router(oauth.router, tags=["oauth"])
+app.include_router(mcp_server.router, tags=["mcp"])
 
 from agent_auth import warn_if_misconfigured
 warn_if_misconfigured()

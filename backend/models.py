@@ -274,6 +274,56 @@ class AgentAuditLog(Base):
     undo_of = Column(Integer, nullable=True)            # id of the entry this row reverses
 
 
+# ─── OAuth 2.1 for the MCP connector ──────────────────────────────────────────
+# Public clients (PKCE) register dynamically; codes and tokens are stored only as SHA-256 hashes.
+
+class OAuthClient(Base):
+    __tablename__ = "oauth_clients"
+    client_id = Column(String, primary_key=True)
+    client_name = Column(String, nullable=True)
+    redirect_uris = Column(Text, nullable=False)          # JSON list
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class OAuthAuthCode(Base):
+    __tablename__ = "oauth_auth_codes"
+    code_hash = Column(String, primary_key=True)
+    client_id = Column(String, index=True, nullable=False)
+    username = Column(String, nullable=False)
+    redirect_uri = Column(String, nullable=False)
+    code_challenge = Column(String, nullable=False)
+    scope = Column(String, nullable=False)
+    resource = Column(String, nullable=True)
+    family_id = Column(String, index=True, nullable=False)
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+    used_at = Column(DateTime(timezone=True), nullable=True)
+
+
+class OAuthAccessToken(Base):
+    __tablename__ = "oauth_access_tokens"
+    token_hash = Column(String, primary_key=True)
+    family_id = Column(String, index=True, nullable=False)
+    client_id = Column(String, nullable=False)
+    username = Column(String, nullable=False)
+    scope = Column(String, nullable=False)
+    resource = Column(String, nullable=True)
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+    revoked_at = Column(DateTime(timezone=True), nullable=True)
+
+
+class OAuthRefreshToken(Base):
+    __tablename__ = "oauth_refresh_tokens"
+    token_hash = Column(String, primary_key=True)
+    family_id = Column(String, index=True, nullable=False)
+    client_id = Column(String, nullable=False)
+    username = Column(String, nullable=False)
+    scope = Column(String, nullable=False)
+    resource = Column(String, nullable=True)
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+    used_at = Column(DateTime(timezone=True), nullable=True)
+    revoked_at = Column(DateTime(timezone=True), nullable=True)
+
+
 # ─── Personal To-do Items ─────────────────────────────────────────────────────
 # Lightweight reminder list; selected rows can be converted into formal tasks
 

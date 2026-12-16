@@ -4,6 +4,7 @@ Every endpoint requires `Authorization: Bearer <AGENT_API_KEY>` (router-level de
 Every field changed through this API is written to `agent_audit_log` so it can be undone.
 There is deliberately no delete endpoint.
 """
+import contextvars
 import json
 import re
 import uuid
@@ -21,6 +22,9 @@ from database import get_db
 from routers.tasks import ONGOING_REASON, _normalize_assignee_payload, apply_task_update, ongoing_condition
 
 router = APIRouter(dependencies=[Depends(require_agent_key)])
+
+# Who is making the change; set by the MCP server (OAuth user) and defaults to the API key.
+audit_context: contextvars.ContextVar = contextvars.ContextVar("agent_audit_context", default=None)
 
 OPEN_EXCLUDED = ("Completed", "Closed", "Provisional Complete")
 STATUSES = {"pending": "Pending", "overdue": "Overdue", "completed": "Completed", "closed": "Closed",
@@ -246,11 +250,12 @@ def _apply_one(db: Session, task: models.Task, fields: Dict[str, Any]):
 
 def _write_audit(db: Session, batch_id: str, task: models.Task, changes: List[dict], note: Optional[str],
                  endpoint: str, undo_of: Optional[int] = None):
+    ctx = audit_context.get() or {}
     for ch in changes:
         db.add(models.AgentAuditLog(
             batch_id=batch_id, task_id=task.id, task_number=task.task_number, field=ch["field"],
             old_value=json.dumps(ch["old"], ensure_ascii=False), new_value=json.dumps(ch["new"], ensure_ascii=False),
-            note=note, endpoint=endpoint, undo_of=undo_of))
+            actor=ctx.get("actor", "agent-key"), note=note, endpoint=ctx.get("via") or endpoint, undo_of=undo_of))
 
 
 def _get_task(db: Session, task_id: int) -> models.Task:
@@ -402,7 +407,7 @@ def _entry_view(e: models.AgentAuditLog) -> dict:
     return {"id": e.id, "batch_id": e.batch_id, "task_id": e.task_id, "task_number": e.task_number,
             "field": e.field, "old": json.loads(e.old_value) if e.old_value is not None else None,
             "new": json.loads(e.new_value) if e.new_value is not None else None,
-            "changed_at": _iso(e.changed_at), "note": e.note, "endpoint": e.endpoint,
+            "changed_at": _iso(e.changed_at), "actor": e.actor, "note": e.note, "endpoint": e.endpoint,
             "undone_at": _iso(e.undone_at), "undo_of": e.undo_of}
 
 
