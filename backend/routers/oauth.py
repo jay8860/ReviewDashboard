@@ -61,6 +61,9 @@ def base_url(request: Request) -> str:
     configured = (os.getenv("PUBLIC_BASE_URL") or "").strip().rstrip("/")
     if configured:
         return configured
+    railway = (os.getenv("RAILWAY_PUBLIC_DOMAIN") or "").strip().strip("/")
+    if railway:  # set automatically by Railway: gives one stable, https issuer
+        return f"https://{railway}"
     proto = (request.headers.get("x-forwarded-proto") or request.url.scheme).split(",")[0].strip()
     host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc).split(",")[0].strip()
     return f"{proto}://{host}"
@@ -143,7 +146,6 @@ def _as_metadata(request: Request) -> dict:
         "token_endpoint_auth_methods_supported": ["none"],
         "code_challenge_methods_supported": ["S256"],
         "scopes_supported": [SCOPE],
-        "authorization_response_iss_parameter_supported": True,
     }
 
 
@@ -269,7 +271,7 @@ def authorize_page(request: Request, db: Session = Depends(get_db)):
     if page:
         return page
     if err:
-        return _redirect_with(params["redirect_uri"], {"error": err[0], "error_description": err[1], "state": params.get("state"), "iss": base_url(request)})
+        return _redirect_with(params["redirect_uri"], {"error": err[0], "error_description": err[1], "state": params.get("state")})
     return _login_form(client, params, request)
 
 
@@ -280,11 +282,11 @@ async def authorize_submit(request: Request, db: Session = Depends(get_db)):
     client, page, err = _validate_authorize(params, request, db)
     if page:
         return page
-    redirect_uri, state, iss = params["redirect_uri"], params.get("state"), base_url(request)
+    redirect_uri, state = params["redirect_uri"], params.get("state")
     if err:
-        return _redirect_with(redirect_uri, {"error": err[0], "error_description": err[1], "state": state, "iss": iss})
+        return _redirect_with(redirect_uri, {"error": err[0], "error_description": err[1], "state": state})
     if params.get("action") == "deny":
-        return _redirect_with(redirect_uri, {"error": "access_denied", "error_description": "The user denied the request", "state": state, "iss": iss})
+        return _redirect_with(redirect_uri, {"error": "access_denied", "error_description": "The user denied the request", "state": state})
 
     username, password = params.get("username", "").strip(), params.get("password", "")
     key = _throttle_key(request, username)
@@ -305,7 +307,7 @@ async def authorize_submit(request: Request, db: Session = Depends(get_db)):
         family_id=uuid.uuid4().hex, expires_at=_now() + CODE_TTL))
     db.commit()
     logger.info("OAuth: user %s authorised client %s", user.username, client.client_id)
-    return _redirect_with(redirect_uri, {"code": code, "state": state, "iss": iss})
+    return _redirect_with(redirect_uri, {"code": code, "state": state})
 
 
 # ───────────────────────────── token endpoint ─────────────────────────────
