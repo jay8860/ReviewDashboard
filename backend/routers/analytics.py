@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session, joinedload
 
 import models
+from agent_auth import require_user_or_agent
 from database import get_db
 
 router = APIRouter()
@@ -98,7 +99,7 @@ def _task_bucket(task: models.Task, today: date) -> str:
 
 
 @router.get("/tasks")
-def get_task_analytics(db: Session = Depends(get_db)):
+def get_task_analytics(db: Session = Depends(get_db), _auth=Depends(require_user_or_agent)):
     today = date.today()
     tasks = (
         db.query(models.Task)

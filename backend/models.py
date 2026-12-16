@@ -254,6 +254,26 @@ class TaskAttachment(Base):
     task = relationship("Task", back_populates="attachments")
 
 
+# ─── Agent audit log ──────────────────────────────────────────────────────────
+# One row per field changed through the agent API key, so any change can be undone.
+
+class AgentAuditLog(Base):
+    __tablename__ = "agent_audit_log"
+    id = Column(Integer, primary_key=True, index=True)
+    batch_id = Column(String, index=True)               # one id per request
+    task_id = Column(Integer, index=True)
+    task_number = Column(String, nullable=True)
+    field = Column(String, nullable=False)
+    old_value = Column(Text, nullable=True)             # JSON-encoded
+    new_value = Column(Text, nullable=True)             # JSON-encoded
+    changed_at = Column(DateTime(timezone=True), server_default=func.now())
+    actor = Column(String, default="agent-key")
+    note = Column(Text, nullable=True)
+    endpoint = Column(String, nullable=True)
+    undone_at = Column(DateTime(timezone=True), nullable=True)
+    undo_of = Column(Integer, nullable=True)            # id of the entry this row reverses
+
+
 # ─── Personal To-do Items ─────────────────────────────────────────────────────
 # Lightweight reminder list; selected rows can be converted into formal tasks
 

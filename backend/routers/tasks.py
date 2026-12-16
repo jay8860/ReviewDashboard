@@ -8,6 +8,7 @@ import re
 
 from database import get_db
 import models
+from agent_auth import require_user_or_agent
 from attachment_utils import is_bot_photo, visible_attachment_condition
 
 router = APIRouter()
@@ -480,7 +481,7 @@ def get_tasks(
 
 
 @router.get("/stats")
-def get_stats(db: Session = Depends(get_db)):
+def get_stats(db: Session = Depends(get_db), _auth=Depends(require_user_or_agent)):
     _sync_task_statuses(db)
     total = db.query(func.count(models.Task.id)).scalar()
     completed = db.query(func.count(models.Task.id)).filter(
@@ -590,12 +591,8 @@ def bulk_update(data: BulkUpdateRequest, db: Session = Depends(get_db)):
     return {"updated": updated}
 
 
-@router.put("/{task_id}")
-def update_task(task_id: int, data: TaskUpdate, db: Session = Depends(get_db)):
-    task = db.query(models.Task).filter(models.Task.id == task_id).first()
-    if not task:
-        raise HTTPException(status_code=404, detail="Task not found")
-    payload = data.dict(exclude_unset=True)
+def apply_task_update(db: Session, task: models.Task, payload: dict) -> None:
+    """Apply a partial update to a task (no commit). Shared by the UI endpoint and the agent API."""
     _normalize_assignee_payload(db, payload, task)
     if payload.get("closure_reason") == ONGOING_REASON and payload.get("status") in ("Closed", "Completed"):
         # "Task is ongoing" never closes or completes a task: keep status/completion as they are.
@@ -625,6 +622,13 @@ def update_task(task_id: int, data: TaskUpdate, db: Session = Depends(get_db)):
     elif "completion_date" in payload and payload.get("completion_date") is None and task.status == "Completed":
         task.status = "Pending"
 
+
+@router.put("/{task_id}")
+def update_task(task_id: int, data: TaskUpdate, db: Session = Depends(get_db)):
+    task = db.query(models.Task).filter(models.Task.id == task_id).first()
+    if not task:
+        raise HTTPException(status_code=404, detail="Task not found")
+    apply_task_update(db, task, data.dict(exclude_unset=True))
     db.commit()
     db.refresh(task)
     return task_to_dict(task)
