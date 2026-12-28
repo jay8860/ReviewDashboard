@@ -27,7 +27,8 @@ MAX_RESULT_CHARS = 400_000
 INSTRUCTIONS = (
     "Tools for the Review Dashboard task list. Dates are YYYY-MM-DD. Comments are returned as dated entries. "
     "Prefer dry_run before bulk edits (bulk_update_tasks defaults to dry_run=true). Every change is logged "
-    "and can be reverted with undo_change / undo_batch. Tasks cannot be deleted."
+    "and can be reverted with undo_change / undo_batch. Tasks cannot be deleted. list_tasks/get_task include a WhatsApp link per assignee (read-only, nothing is sent); "
+    "whatsapp_link builds one with custom text."
 )
 
 EDITABLE_DESC = ("Fields to change. Allowed: deadline_date (YYYY-MM-DD or null), allocated_date, time_given, status "
@@ -55,6 +56,13 @@ TOOLS = [
            "offset": {"type": "integer", "minimum": 0, "default": 0}}, read_only=True),
     _tool("get_task", "Get one task with its full comment log (comments_raw plus dated entries).",
           {"id": {"type": "integer"}}, ["id"], read_only=True),
+    _tool("whatsapp_link", "Read-only: WhatsApp click-to-chat links for a task's assignees, same as the dashboard's WhatsApp "
+          "button (nothing is sent; opening a link on the phone shows WhatsApp with the message ready). Optionally pick one "
+          "assignee with employee_id and/or supply your own short text instead of the default status-nudge.",
+          {"id": {"type": "integer", "description": "Task id"},
+           "employee_id": {"type": "integer", "description": "Only this assignee (must be on the task)"},
+           "text": {"type": "string", "maxLength": 1500, "description": "Custom message; default is the button's text"}},
+          ["id"], read_only=True),
     _tool("update_task", "Change fields of one task. Set dry_run=true to preview before/after without saving. "
           "Records every changed field in the audit log.",
           {"id": {"type": "integer"}, "fields": FIELDS_SCHEMA,
@@ -146,6 +154,13 @@ def _t_get_task(args, db):
     return svc.get_task(_int(args, "id", required=True), db)
 
 
+def _t_whatsapp_link(args, db):
+    emp = args.get("employee_id")
+    if emp is not None and (isinstance(emp, bool) or not isinstance(emp, int)):
+        raise ToolError("'employee_id' must be an integer")
+    return svc.whatsapp_link(_int(args, "id", required=True), emp, _str(args, "text", max_len=1500), db)
+
+
 def _t_update_task(args, db):
     body = svc.TaskPatch(fields=_dict(args, "fields"), note=_str(args, "note"), dry_run=_bool(args, "dry_run", False))
     return svc.update_one(_int(args, "id", required=True), body, db)
@@ -188,7 +203,7 @@ def _t_undo_batch(args, db):
     return svc.undo_batch(_str(args, "batch_id", required=True), _bool(args, "dry_run", False), _bool(args, "force", False), db)
 
 
-HANDLERS = {"list_tasks": _t_list_tasks, "get_task": _t_get_task, "update_task": _t_update_task,
+HANDLERS = {"list_tasks": _t_list_tasks, "get_task": _t_get_task, "whatsapp_link": _t_whatsapp_link, "update_task": _t_update_task,
             "bulk_update_tasks": _t_bulk, "add_comment": _t_add_comment, "list_audit": _t_list_audit,
             "undo_change": _t_undo_change, "undo_batch": _t_undo_batch}
 

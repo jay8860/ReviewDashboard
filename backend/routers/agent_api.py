@@ -14,9 +14,10 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import and_, func, or_
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 import models
+import whatsapp_links
 from agent_auth import require_agent_key
 from database import get_db
 from routers.tasks import ONGOING_REASON, _normalize_assignee_payload, apply_task_update, ongoing_condition
@@ -156,7 +157,7 @@ def _task_view(task: models.Task, today: date) -> dict:
 
 def _load_options():
     return (joinedload(models.Task.assigned_employee), joinedload(models.Task.secondary_assigned_employee),
-            joinedload(models.Task.tertiary_assigned_employee))
+            joinedload(models.Task.tertiary_assigned_employee), selectinload(models.Task.attachments))
 
 
 # ───────────────────────────── validation of edits ─────────────────────────────
@@ -312,13 +313,50 @@ def list_tasks(
     total = q.count()
     rows = (q.order_by(models.Task.deadline_date.asc().nullslast(), models.Task.id.asc())
             .offset(offset).limit(limit).all())
-    return {"total": total, "count": len(rows), "offset": offset, "today": today.isoformat(),
-            "tasks": [_task_view(t, today) for t in rows]}
+    views = [_task_view(t, today) for t in rows]
+    ceos: list = []
+    for t, v in zip(rows, views):
+        # fetch the Janpad CEO list once, only if some task is assigned to "All CEOs"
+        if not ceos and any(a and whatsapp_links.is_all_ceos(a) for a in (t.assigned_employee, t.secondary_assigned_employee, t.tertiary_assigned_employee)):
+            ceos.extend(whatsapp_links.jp_ceos(db))
+        whatsapp_links.decorate_task_view(db, t, v, _ceo_cache=ceos or None)
+    return {"total": total, "count": len(rows), "offset": offset, "today": today.isoformat(), "tasks": views}
 
 
 @router.get("/tasks/{task_id}")
 def get_task(task_id: int, db: Session = Depends(get_db)):
-    return _task_view(_get_task(db, task_id), date.today())
+    task = _get_task(db, task_id)
+    view = _task_view(task, date.today())
+    whatsapp_links.decorate_task_view(db, task, view)
+    return view
+
+
+@router.get("/tasks/{task_id}/whatsapp")
+def whatsapp_link(task_id: int, employee_id: Optional[int] = None, text: Optional[str] = Query(None, max_length=whatsapp_links.MAX_TEXT),
+                  db: Session = Depends(get_db)):
+    """Read-only: click-to-chat WhatsApp links for the task's assignees (or one of them). Nothing is sent."""
+    task = _get_task(db, task_id)
+    custom = text is not None and text.strip() != ""
+    message = text.strip() if custom else whatsapp_links.default_message(task)
+    emps = [e for e in (task.assigned_employee, task.secondary_assigned_employee, task.tertiary_assigned_employee) if e]
+    if employee_id is not None:
+        emps = [e for e in emps if e.id == employee_id]
+        if not emps:
+            raise HTTPException(status_code=404, detail="That employee is not an assignee of this task")
+    links, no_number, ceos = [], [], None
+    for emp in emps:
+        if whatsapp_links.is_all_ceos(emp):
+            ceos = whatsapp_links.jp_ceos(db) if ceos is None else ceos
+            for c in ceos:
+                p = whatsapp_links._person(c, message)
+                (links if p["whatsapp_url"] else no_number).append({**p, "via": "All CEOs"})
+            continue
+        p = whatsapp_links._person(emp, message)
+        (links if p["whatsapp_url"] else no_number).append(p)
+    return {"task_id": task.id, "task_number": task.task_number, "text": message, "text_is_default": not custom,
+            "links": links, "no_number_on_record": [{"id": p["id"], "name": p["name"]} for p in no_number],
+            "pick_a_contact_url": whatsapp_links.build_url("", message),
+            "note": "Read-only: open a link on the phone to get WhatsApp with the message ready. Nothing was sent."}
 
 
 # ───────────────────────────── edit endpoints ─────────────────────────────
