@@ -29,6 +29,7 @@ import models
 from database import engine, get_db
 from routers.auth import get_current_user, parse_module_access, user_to_dict
 from routers.field_visits import _ensure_default_gp_master
+from routers.guard import remember_browser
 from routers.planner import _get_or_create_settings, _normalize_event_type, _normalize_status
 from routers.tasks import _normalize_task_status, _sync_task_statuses, generate_task_number
 
@@ -157,7 +158,9 @@ def get_state(
         "write": {name: {"insert": _allowed(allowed, spec.insert), "change": _allowed(allowed, spec.change)} for name, spec in TABLES.items()},
         "read_at": datetime.utcnow().isoformat() + "Z",
     }
-    return packed(request, json.dumps(answer, ensure_ascii=False).encode("utf-8"), "application/json", {"Cache-Control": "no-store"})
+    response = packed(request, json.dumps(answer, ensure_ascii=False).encode("utf-8"), "application/json", {"Cache-Control": "no-store"})
+    remember_browser(request, response, request.headers["authorization"].split(" ", 1)[1].strip())
+    return response
 
 
 class Change(BaseModel):

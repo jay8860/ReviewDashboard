@@ -9,7 +9,7 @@ from sqlalchemy import select
 
 import models
 from database import get_db
-from routers.auth import get_current_user
+from routers.auth import require_admin
 
 router = APIRouter()
 
@@ -83,7 +83,7 @@ def _serialize_document_attachments_light(db: Session) -> List[Dict[str, Any]]:
 @router.get('/export')
 def export_dashboard_backup(
     db: Session = Depends(get_db),
-    _: models.User = Depends(get_current_user),
+    _: models.User = Depends(require_admin),
     include_document_text: bool = Query(
         default=False,
         description="Include heavy document extracted_text/analysis_output fields",

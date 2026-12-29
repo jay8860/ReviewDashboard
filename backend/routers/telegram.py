@@ -1,3 +1,4 @@
+import hmac
 import os
 import re
 import uuid
@@ -42,6 +43,9 @@ async def _download_telegram_file(bot_token: str, file_id: str) -> tuple[bytes, 
 
 @router.post("/webhook")
 async def telegram_webhook(request: Request, db: Session = Depends(get_db)):
+    secret = os.getenv("TELEGRAM_WEBHOOK_SECRET", "")
+    if not secret or not hmac.compare_digest(request.headers.get("x-telegram-bot-api-secret-token", "").encode(), secret.encode()):
+        raise HTTPException(status_code=403, detail="Not allowed")
     try:
         update = await request.json()
     except Exception:

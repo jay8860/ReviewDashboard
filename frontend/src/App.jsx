@@ -2,6 +2,7 @@ import { Suspense, lazy, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { canAccessModule, getDefaultPathForUser } from './utils/access';
 import { newDesignAddress, prefersNewDesign } from './utils/design';
+import { api } from './services/api';
 
 const Login = lazy(() => import('./pages/Login'));
 const Overview = lazy(() => import('./pages/Overview'));
@@ -52,6 +53,7 @@ function App() {
     };
 
     const handleLogout = () => {
+        api.logout();
         localStorage.removeItem('user');
         localStorage.removeItem('token');
         setUser(null);

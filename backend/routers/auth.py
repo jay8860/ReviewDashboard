@@ -9,7 +9,7 @@ from typing import List, Optional
 
 logger = logging.getLogger(__name__)
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from jose import JWTError
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -152,8 +152,16 @@ def get_modules():
     return [{"key": key, "label": key.replace("_", " ").title()} for key in AVAILABLE_MODULES]
 
 
+@router.post("/logout")
+def logout(response: Response):
+    """The page forgets its own token; this clears the copy that lets pictures load."""
+    from routers.guard import forget_browser
+    forget_browser(response)
+    return {"message": "Signed out"}
+
+
 @router.post("/login")
-def login(request: LoginRequest, db: Session = Depends(get_db)):
+def login(request: LoginRequest, http_request: Request, response: Response, db: Session = Depends(get_db)):
     username = (request.username or "").strip()
     password = request.password or ""
     if not username or not password:
@@ -166,6 +174,8 @@ def login(request: LoginRequest, db: Session = Depends(get_db)):
         raise HTTPException(status_code=400, detail="Invalid username or password")
 
     access_token = create_access_token(data={"sub": user.username, "role": user.role})
+    from routers.guard import remember_browser
+    remember_browser(http_request, response, access_token)
     return {
         "access_token": access_token,
         "token_type": "bearer",

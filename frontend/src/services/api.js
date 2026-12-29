@@ -84,6 +84,8 @@ export const api = {
         const res = await axios.post(`${AUTH_URL}/login`, credentials);
         return res.data;
     },
+    // Clears the copy of the sign-in that lets pictures load. Nothing depends on the answer.
+    logout: () => axios.post(`${AUTH_URL}/logout`).catch(() => {}),
     getHint: async (username) => {
         const res = await axios.get(`${AUTH_URL}/hint/${username}`);
         return res.data;
