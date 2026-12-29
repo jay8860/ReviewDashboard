@@ -1,5 +1,5 @@
 // Two designs share one database: this app (the old one) and the plain files under /new/.
-// Which one opens is remembered on each device. Without a choice, this app opens as before.
+// The new design opens unless it was switched off. The choice is remembered on each device.
 const KEY = 'design';
 
 const PAGES = {
@@ -38,7 +38,7 @@ export const newDesignAddress = (path = '/') => {
     return `/new/#${PAGES[clean] || 'today'}`;
 };
 
-export const prefersNewDesign = () => read(KEY) === 'new' && Boolean(read('token'));
+export const prefersNewDesign = () => read(KEY) !== 'old' && Boolean(read('token'));
 
 export const switchToNewDesign = () => {
     try {
