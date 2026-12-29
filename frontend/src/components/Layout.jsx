@@ -2,10 +2,34 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
     LayoutDashboard, Building2, ClipboardList, Calendar, LogOut,
-    Sun, Moon, Menu, ChevronRight, Users, X, CheckSquare, Map, ShieldCheck, BarChart3
+    Sun, Moon, Menu, ChevronRight, Users, X, CheckSquare, Map, ShieldCheck, BarChart3, Sparkles
 } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { canAccessModule } from '../utils/access';
+import { switchToNewDesign } from '../utils/design';
+
+const DesignSwitch = ({ collapsed = false }) => (
+    <button
+        type="button"
+        role="switch"
+        aria-checked="false"
+        aria-label="New design"
+        title="Switch to the new design. Your data stays the same."
+        onClick={switchToNewDesign}
+        className={`w-full flex items-center gap-3 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5 transition-colors ${collapsed ? 'justify-center p-2.5' : 'px-4 py-2.5'}`}
+    >
+        {collapsed ? (
+            <Sparkles size={18} className="shrink-0" />
+        ) : (
+            <>
+                <span className="font-semibold text-sm flex-1 text-left">New design</span>
+                <span aria-hidden="true" className="w-9 h-5 rounded-full bg-slate-300 dark:bg-white/20 p-0.5 shrink-0">
+                    <span className="block w-4 h-4 rounded-full bg-white shadow" />
+                </span>
+            </>
+        )}
+    </button>
+);
 
 const Layout = ({ children, user, onLogout }) => {
     const [isDark, setIsDark] = useState(false);
@@ -119,6 +143,8 @@ const Layout = ({ children, user, onLogout }) => {
                         </div>
                     )}
 
+                    <DesignSwitch collapsed={!sidebarOpen} />
+
                     {/* Logout */}
                     <button
                         onClick={onLogout}
@@ -188,6 +214,7 @@ const Layout = ({ children, user, onLogout }) => {
                                         <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Logged in as</p>
                                         <p className="text-sm font-bold text-slate-700 dark:text-white mt-0.5 capitalize">{user.username}</p>
                                     </div>
+                                    <DesignSwitch />
                                     <div className="flex gap-2">
                                         <button onClick={toggleTheme} className="flex-1 p-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-white/10 text-slate-400 flex justify-center">
                                             {isDark ? <Sun size={18} className="text-amber-400" /> : <Moon size={18} className="text-indigo-600" />}

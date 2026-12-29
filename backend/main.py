@@ -1,16 +1,18 @@
 import os
 import warnings
-from fastapi import FastAPI, Response
+import mimetypes
+
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 
 from database import engine, Base, apply_non_destructive_migrations
 import models
 from seed_auth import seed_admin
 from seed_departments import seed_departments_and_agenda
 from seed_employees import seed_special_employees
-from routers import auth, departments, reviews, tasks, planner, employees, field_visits, todos, analytics, backup, task_attachments, telegram, agent_api, oauth, mcp_server
+from routers import auth, departments, reviews, tasks, planner, employees, field_visits, todos, analytics, backup, task_attachments, telegram, agent_api, oauth, mcp_server, workspace
 
 # Startup environment validation
 _DEFAULT_SECRET_KEY = "governance-dashboard-secret-key-change-in-production"
@@ -72,6 +74,7 @@ app.include_router(backup.router, prefix="/api/backup", tags=["backup"])
 app.include_router(task_attachments.router, prefix="/api/tasks", tags=["task-attachments"])
 app.include_router(telegram.router, prefix="/api/telegram", tags=["telegram"])
 app.include_router(agent_api.router, prefix="/api/agent", tags=["agent"])
+app.include_router(workspace.router, prefix="/api/workspace", tags=["workspace"])
 app.include_router(oauth.router, tags=["oauth"])
 app.include_router(mcp_server.router, tags=["mcp"])
 
@@ -101,6 +104,29 @@ if os.path.exists(frontend_dist):
     @app.get("/reset-password")
     def reset_password_page():
         return FileResponse(os.path.join(frontend_dist, "index.html"))
+
+    # The new design: plain files in static/new, always checked for a newer copy.
+    new_design = os.path.realpath(os.path.join(frontend_dist, "new"))
+
+    @app.get("/new")
+    def new_design_root():
+        return RedirectResponse("/new/")
+
+    @app.get("/new/{name:path}")
+    def serve_new_design(request: Request, name: str = ""):
+        path = os.path.realpath(os.path.join(new_design, name or "index.html"))
+        if not path.startswith(new_design + os.sep) or not os.path.isfile(path):
+            if "." in name:
+                raise HTTPException(status_code=404, detail="Not found")
+            path = os.path.join(new_design, "index.html")
+        stamp = os.stat(path)
+        headers = {"Cache-Control": "no-cache", "ETag": f'W/"{stamp.st_size:x}-{int(stamp.st_mtime):x}"'}
+        if request.headers.get("if-none-match") == headers["ETag"]:
+            return Response(status_code=304, headers=headers)
+        if path.endswith(".woff2"):
+            return FileResponse(path, media_type="font/woff2", headers={"Cache-Control": "public, max-age=2592000"})
+        with open(path, "rb") as file:
+            return workspace.packed(request, file.read(), mimetypes.guess_type(path)[0] or "application/octet-stream", headers)
 
     @app.get("/{full_path:path}")
     def serve_frontend(full_path: str):

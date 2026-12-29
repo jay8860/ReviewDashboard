@@ -1,6 +1,7 @@
 import { Suspense, lazy, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { canAccessModule, getDefaultPathForUser } from './utils/access';
+import { newDesignAddress, prefersNewDesign } from './utils/design';
 
 const Login = lazy(() => import('./pages/Login'));
 const Overview = lazy(() => import('./pages/Overview'));
@@ -43,6 +44,10 @@ function App() {
 
     const handleLogin = (userData) => {
         // Login.jsx already saves token/user to localStorage before calling this
+        if (prefersNewDesign()) {
+            window.location.replace(newDesignAddress());
+            return;
+        }
         setUser(userData);
     };
 
