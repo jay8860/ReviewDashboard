@@ -208,6 +208,9 @@ class Task(Base):
     steno_comment_updated_at = Column(DateTime(timezone=True), nullable=True)
     remarks = Column(Text, nullable=True)
     closure_reason = Column(Text, nullable=True)       # Reason when status = Closed
+    # Where the task belongs on the map, only when placed by hand:
+    # "Block/Panchayat", "Block", or "-" for the whole district
+    place = Column(String, nullable=True)
     # Link to department
     department_id = Column(Integer, ForeignKey("departments.id"), nullable=True)
     # Source tracking

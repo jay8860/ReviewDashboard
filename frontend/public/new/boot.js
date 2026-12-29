@@ -4,7 +4,7 @@ const PAGES = { today: [todayPage, () => { Field.mount(); drawToday(); }], tasks
 const HOME = { dept: 'departments', meeting: 'departments', doc: 'departments', session: 'departments' }, OWN = ['today', 'planner', 'visits'];
 function splitOnly() {
   if (S.page === 'planner') return plannerSplit(); let v = null;
-  if (S.page === 'visits' && UI.visit.tab === 'map' && innerWidth > 900) v = $('.land .tell')?.offsetWidth; const l = open().filter(isLate).length, a = open().length - l;
+  if (S.page === 'visits' && UI.visit.tab !== 'plan') v = innerWidth > 900 ? $('.land .tell')?.offsetWidth : 0; const l = open().filter(isLate).length, a = open().length - l;
   document.documentElement.style.setProperty('--split', (v ?? Math.round(innerWidth * Math.min(.8, Math.max(.12, l / (l + a || 1))))) + 'px');
 }
 function render() {
@@ -27,7 +27,7 @@ function go() {
 }
 const TASKPAGE = ['today', 'tasks', 'officers', 'trends'];
 function source() {
-  const b = $('#srcBtn'), k = TASKPAGE.includes(S.page) ? S.src : S.page === 'access' || (S.page === 'visits' && UI.visit.tab === 'map') ? (S.page === 'visits' ? S.src : 'sample') : DB.src; b.className = 'src ' + (S.busy ? 'busy' : k === 'sample' ? 'sample' : 'live'); $('span', b).textContent = S.busy ? 'Connecting' : k === 'live' ? 'Live, read-only' : k === 'backup' ? `Backup, ${DB.saved ? dm(D(DB.saved) || TODAY) : 'file'}` : 'Sample data';
+  const b = $('#srcBtn'), k = TASKPAGE.includes(S.page) ? S.src : S.page === 'access' || (S.page === 'visits' && UI.visit.tab !== 'plan') ? (S.page === 'visits' ? S.src : 'sample') : DB.src; b.className = 'src ' + (S.busy ? 'busy' : k === 'sample' ? 'sample' : 'live'); $('span', b).textContent = S.busy ? 'Connecting' : k === 'live' ? 'Live, read-only' : k === 'backup' ? `Backup, ${DB.saved ? dm(D(DB.saved) || TODAY) : 'file'}` : 'Sample data';
 }
 
 /* ---------- live, sample or backup ---------- */

@@ -98,6 +98,7 @@ def apply_non_destructive_migrations():
             ("created_at", "TIMESTAMP DEFAULT CURRENT_TIMESTAMP"),
             ("updated_at", "TIMESTAMP DEFAULT CURRENT_TIMESTAMP"),
             ("closure_reason", "TEXT"),
+            ("place", "VARCHAR"),
         ],
         "review_sessions": [
             ("summary", "TEXT"),
