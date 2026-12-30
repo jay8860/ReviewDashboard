@@ -30,7 +30,7 @@ fill_router = APIRouter()
 
 BLOCKS = ["Dhamtari", "Kurud", "Magarlod", "Nagri"]
 STEPS = {"not_started", "in_progress", "done", "stuck"}
-FIGURES = ("target", "achieved", "step", "remark")
+FIGURES = ("target", "achieved", "step", "remark", "extra")
 _saving = threading.Lock()
 
 
@@ -60,9 +60,26 @@ def _pack(values: Dict[str, float]) -> Optional[str]:
     return json.dumps(out, separators=(",", ":")) if out else None
 
 
+def extra_of(text: Optional[str]) -> Dict[str, str]:
+    try:
+        value = json.loads(text) if text else {}
+    except ValueError:
+        return {}
+    return {str(k): str(v) for k, v in value.items()} if isinstance(value, dict) else {}
+
+
+def _added_columns(dept: Optional[models.Department]) -> List[str]:
+    """The columns added to this department's sheet that were marked for the department to fill."""
+    try:
+        value = json.loads(dept.sheet_columns) if dept and dept.sheet_columns else []
+    except ValueError:
+        return []
+    return [str(c["n"]) for c in value if isinstance(c, dict) and c.get("n") and c.get("l")] if isinstance(value, list) else []
+
+
 def log_point(db: Session, point: models.AgendaPoint, by: Optional[str] = None, via: Optional[str] = None) -> None:
     db.add(models.AgendaUpdate(
-        agenda_point_id=point.id, target=point.target, achieved=point.achieved, step=point.step, remark=point.remark,
+        agenda_point_id=point.id, target=point.target, achieved=point.achieved, step=point.step, remark=point.remark, extra=point.extra,
         by=by or point.reported_by, via=via or point.reported_via, created_at=_now(),
     ))
 
@@ -126,7 +143,7 @@ def _good_end(value: datetime) -> datetime:
 @router.get("/points/{point_id}/history")
 def point_history(point_id: int, db: Session = Depends(get_db)):
     rows = db.query(models.AgendaUpdate).filter(models.AgendaUpdate.agenda_point_id == point_id).order_by(models.AgendaUpdate.id.desc()).limit(40).all()
-    return [{"at": _stamp(r.created_at), "target": r.target, "achieved": r.achieved, "step": r.step or "", "remark": r.remark or "",
+    return [{"at": _stamp(r.created_at), "target": r.target, "achieved": r.achieved, "step": r.step or "", "remark": r.remark or "", "extra": extra_of(r.extra),
              "by": r.by or "", "via": re.sub(r"^link \d+$", "link", r.via or "")} for r in rows]
 
 
@@ -273,6 +290,8 @@ def _sheet_for(db: Session, link: models.SheetLink) -> Dict[str, Any]:
     points = _scope(link, _points(db, link.department_id))
     free = _free_targets(db, link, points)
     done = {i for (i,) in db.query(models.AgendaUpdate.agenda_point_id).filter(models.AgendaUpdate.via == f"link {link.id}").distinct()}
+    dept = db.get(models.Department, link.department_id)
+    columns = [] if link.block else _added_columns(dept)
     lines = []
     for p in points:
         keys, target = _keys(p, link), figures_of(p.target)
@@ -283,9 +302,9 @@ def _sheet_for(db: Session, link: models.SheetLink) -> Dict[str, Any]:
             "achieved": pick(figures_of(p.achieved), keys), "step": p.step or "", "remark": _own_words(p.remark, link.block),
             "direction": p.direction or "", "direction_due": p.direction_due.isoformat() if p.direction_due else "",
             "done": p.id in done,
+            **({"extra": pick(extra_of(p.extra), columns)} if columns else {}),
         })
-    dept = db.get(models.Department, link.department_id)
-    return {"department": dept.name if dept else "", "label": link.label, "block": link.block or "", "part": link.part or "", "closes_at": _stamp(link.closes_at), "lines": lines}
+    return {"department": dept.name if dept else "", "label": link.label, "block": link.block or "", "part": link.part or "", "closes_at": _stamp(link.closes_at), "columns": columns, "lines": lines}
 
 
 def _private(response: Response) -> None:
@@ -308,6 +327,7 @@ class FilledLine(BaseModel):
     target: Optional[Dict[str, Optional[float]]] = None
     step: Optional[str] = None
     remark: Optional[str] = Field(default=None, max_length=1000)
+    extra: Optional[Dict[str, str]] = None
 
 
 class Filled(BaseModel):
@@ -332,6 +352,7 @@ def save_sheet(key: str, data: Filled, request: Request, response: Response, db:
         link = _open_link(db, key, request)
         mine = {p.id: p for p in _scope(link, _points(db, link.department_id))}
         free = _free_targets(db, link, list(mine.values()))
+        columns = [] if link.block else _added_columns(db.get(models.Department, link.department_id))
         saved = []
         for line in data.lines:
             point = mine.get(line.id)
@@ -349,6 +370,9 @@ def save_sheet(key: str, data: Filled, request: Request, response: Response, db:
                 if line.step and line.step not in STEPS:
                     raise HTTPException(status_code=422, detail="Unknown status")
                 point.step = line.step or None
+            if line.extra and columns:
+                texts = {**extra_of(point.extra), **{k: re.sub(r"\s+", " ", v).strip()[:300] for k, v in line.extra.items() if k in columns}}
+                point.extra = json.dumps({k: v for k, v in texts.items() if v}, ensure_ascii=False, separators=(",", ":")) if any(texts.values()) else None
             if line.remark is not None:
                 point.remark = _with_words(point.remark, link.block, line.remark)
             point.reported_at, point.reported_by, point.reported_via = _now(), link.label, "link"

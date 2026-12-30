@@ -76,6 +76,7 @@ def apply_non_destructive_migrations():
             ("head_designation", "VARCHAR"),
             ("color", "VARCHAR DEFAULT 'indigo'"),
             ("icon", "VARCHAR DEFAULT 'Building2'"),
+            ("sheet_columns", "TEXT"),
             ("is_active", "BOOLEAN DEFAULT TRUE"),
             ("created_at", "TIMESTAMP DEFAULT CURRENT_TIMESTAMP"),
         ],
@@ -223,6 +224,10 @@ def apply_non_destructive_migrations():
             ("direction_due", "DATE"),
             ("direction_on", "DATE"),
             ("direction_task_id", "INTEGER"),
+            ("extra", "TEXT"),
+        ],
+        "agenda_updates": [
+            ("extra", "TEXT"),
         ],
         "field_visit_drafts": [
             ("planned_date", "DATE"),

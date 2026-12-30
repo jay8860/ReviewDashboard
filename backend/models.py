@@ -68,6 +68,7 @@ class Department(Base):
     color = Column(String, default="indigo")           # For UI theming: indigo/emerald/amber/rose/sky
     icon = Column(String, default="Building2")         # Lucide icon name
     is_active = Column(Boolean, default=True)
+    sheet_columns = Column(Text, nullable=True)        # JSON: [{"n": "added column", "l": true if departments fill it}]
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     review_programs = relationship("ReviewProgram", back_populates="department", cascade="all, delete-orphan")
@@ -390,6 +391,7 @@ class AgendaPoint(Base):
     direction_due = Column(Date, nullable=True)
     direction_on = Column(Date, nullable=True)
     direction_task_id = Column(Integer, ForeignKey("tasks.id", ondelete="SET NULL"), nullable=True)
+    extra = Column(Text, nullable=True)                # JSON: {"name of an added column": "text"}
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
@@ -407,6 +409,7 @@ class AgendaUpdate(Base):
     achieved = Column(Text, nullable=True)
     step = Column(String, nullable=True)
     remark = Column(Text, nullable=True)
+    extra = Column(Text, nullable=True)
     by = Column(String, nullable=True)
     via = Column(String, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
