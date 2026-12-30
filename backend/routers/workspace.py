@@ -2,6 +2,7 @@
 
 GET  /api/workspace/state    every row the signed-in user may see, in one answer
 POST /api/workspace/changes  only the fields that changed, applied together or not at all
+PUT  /api/workspace/pages    the order in which this user wants the tabs
 
 Both designs read and write the same tables, so a user can switch between them at any time.
 """
@@ -122,6 +123,30 @@ def packed(request: Request, body: bytes, media_type: str, headers: Optional[Dic
     return Response(content=body, media_type=media_type, headers=headers)
 
 
+PAGES = ("today", "tasks", "planner", "departments", "visits", "todos", "officers", "trends")
+
+
+def _page_order(user: models.User) -> List[str]:
+    try:
+        order = json.loads(user.page_order or "[]")
+    except ValueError:
+        return []
+    return [p for p in order if p in PAGES] if isinstance(order, list) else []
+
+
+class PageOrder(BaseModel):
+    order: List[str]  # empty: back to the usual order
+
+
+@router.put("/pages")
+def set_page_order(body: PageOrder, db: Session = Depends(get_db), user: models.User = Depends(get_current_user)):
+    if len(set(body.order)) != len(body.order) or any(p not in PAGES for p in body.order):
+        raise HTTPException(status_code=422, detail="This order of tabs cannot be used")
+    user.page_order = json.dumps(body.order) if body.order else None
+    db.commit()
+    return {"order": _page_order(user)}
+
+
 @router.get("/state")
 def get_state(
     request: Request,
@@ -147,7 +172,7 @@ def get_state(
                 row["apple_ics_url"] = None
         tables[name] = rows
 
-    me = user_to_dict(user)
+    me = {**user_to_dict(user), "page_order": _page_order(user)}
     digest = hashlib.sha256(json.dumps([me, tables], default=str, sort_keys=True).encode("utf-8")).hexdigest()[:32]
     if have and have == digest:
         return {"same": True, "hash": digest}

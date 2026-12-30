@@ -11,7 +11,7 @@ function render() {
   document.body.dataset.page = S.page; if (!maySee(S.page)) { $('#view').innerHTML = `<div class="page"><p class="none">${UI.as || !DASH ? `${esc(viewer().name)} cannot open this page. ${btn('Stop seeing as this user', 'as:')}` : 'Your sign-in does not include this page. An admin can add it under “Who can see what”.'}</p></div>`; nav(); source(); return; }
   nav(); $('#view').innerHTML = PAGES[S.page][0](); PAGES[S.page][1]?.(); if (S.page !== 'today') splitOnly(); source();
 }
-function nav() { $$('#nav a').forEach(a => { const k = a.hash.slice(1); a.toggleAttribute('aria-current', k === (HOME[S.page] || S.page)); a.hidden = !maySee(k); }); $('#newBtn').hidden = !maySee('tasks'); $('#revBtn').hidden = !maySee('tasks'); }
+function nav() { const l = tabs(), n = $('#nav'), more = n.querySelector('.only'); l.forEach((k, i) => { const a = n.querySelector(`a[href="#${k}"]`); a.classList.toggle('xs', i > 3); n.insertBefore(a, more); }); $('.brand').href = '#' + l[0]; $$('#nav a').forEach(a => { const k = a.hash.slice(1); a.toggleAttribute('aria-current', k === (HOME[S.page] || S.page)); a.hidden = !maySee(k); }); $('#newBtn').hidden = !maySee('tasks'); $('#revBtn').hidden = !maySee('tasks'); }
 /* Draw the same page again without losing the place, open sections, typed text or the cursor. */
 function repaint() {
   const v = $('#view'), act0 = document.activeElement, id = v.contains(act0) ? act0.id : '', at = id && act0.selectionStart, keepV = $$('[data-keep][id]', v).map(e => [e.id, e.value, e.defaultValue]), op = $$('details[id]', v).map(d => [d.id, d.open]), y = scrollY, sx = $('.week .grid')?.scrollLeft;
@@ -23,7 +23,7 @@ function refresh() {
   if ($('#sheet').open) drawSheet(); source();
 }
 function go() {
-  const m = /^([a-z]+)(?:-([\w]+))?$/.exec(location.hash.slice(1)) || []; $$('dialog[open]').forEach(d => d.id !== 'review' && shut(d)); S.page = PAGES[m[1]] ? m[1] : 'today'; S.arg = m[2] || ''; S.picked.clear(); S.edit.clear(); UI.grid = UI.agenda = null; tipOff(); if (!maySee(S.page) && S.page === 'today') { location.hash = Object.keys(PAGES).find(maySee) || 'tasks'; return; } render(); scrollTo(0, 0);
+  const m = /^([a-z]+)(?:-([\w]+))?$/.exec(location.hash.slice(1)) || []; $$('dialog[open]').forEach(d => d.id !== 'review' && shut(d)); S.page = PAGES[m[1]] ? m[1] : tabs()[0]; S.arg = m[2] || ''; S.picked.clear(); S.edit.clear(); UI.grid = UI.agenda = null; tipOff(); if (!maySee(S.page) && !m[1]) { location.hash = tabs()[0]; return; } if (!maySee(S.page) && S.page === 'today') { location.hash = tabs()[0]; return; } render(); scrollTo(0, 0);
 }
 const TASKPAGE = ['today', 'tasks', 'officers', 'trends'];
 function source() {

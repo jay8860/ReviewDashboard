@@ -35,8 +35,29 @@ function drawSign() {
 }
 ON.gUser = v => { SG.id = v; SG.hint = false; drawSign(); }; DO.gHint = () => { SG.hint = true; drawSign(); }; DO.gStep = k => { SG.step = k; drawSign(); }; DO.gIn = () => { shut($('#gate')); DO.as(SG.id); };
 
+/* ---- the tabs, in the order this user wants ---- */
+const TABS = { today: 'Today', tasks: 'Tasks', planner: 'Planner', departments: 'Departments', visits: 'Field visits', todos: 'To do', officers: 'Officers', trends: 'Trends' };
+const myTabs = () => DASH ? ME?.order || [] : pref.get('tabs', '').split(',').filter(k => TABS[k]);
+const allTabs = () => { const l = myTabs().filter(k => TABS[k]); return [...l, ...Object.keys(TABS).filter(k => !l.includes(k))]; };
+const tabs = () => { const l = allTabs().filter(maySee); return l.length ? l : ['tasks']; };
+/* Pages that are switched off for this sign-in keep their place in the saved order. */
+function setTabs(seen) {
+  const l = seen && [...seen, ...allTabs().filter(k => !seen.includes(k))], out = l && l.join() !== Object.keys(TABS).join() ? l : [];
+  if (!DASH) pref.set('tabs', out.join()); else { ME.order = Net.tabs = out; clearTimeout(setTabs.t); setTabs.t = setTimeout(() => api('/workspace/pages', { method: 'PUT', body: JSON.stringify({ order: out }) }).then(() => { Net.tabs = null; }, e => toast(`The order of the tabs was not saved: ${e.message}`)), 400); }
+  nav();
+}
+const tabRows = () => tabs().map((k, i, l) => `<li data-tab="${k}"><i class="grip" aria-hidden="true"></i><span>${TABS[k]}${i ? '' : '<small>Opens first</small>'}</span>${ic('up', `Move ${TABS[k]} up`, `tabMove:${k}:-1`, i ? '' : 'disabled')}${ic('down', `Move ${TABS[k]} down`, `tabMove:${k}:1`, i < l.length - 1 ? '' : 'disabled')}</li>`).join('');
+DO.tabs = () => { shut($('#dlg')); box({ title: 'Arrange the tabs', cls: 'menu', html: () => `<p class="dimT">Drag a tab, or use the arrows. The first tab is the one that opens. On the phone the first four stay at the bottom and the rest are under More.</p><ol class="tabs" id="tabs">${tabRows()}</ol><div class="go">${btn('Done', 'tabsDone', 'solid')}${btn('Usual order', 'tabsUsual', 'line')}</div>` }); };
+DO.tabMove = a => { const [k, n] = a.split(':'), l = tabs(), i = l.indexOf(k), j = i + +n; if (!l[j]) return; [l[i], l[j]] = [l[j], l[i]]; setTabs(l); $('#tabs').innerHTML = tabRows(); ($(`#tabs [data-do="${CSS.escape(a)}"]:not(:disabled)`) || $(`#tabs [data-tab=${k}] button:not(:disabled)`))?.focus(); };
+DO.tabsDone = () => shut($('#dlg')); DO.tabsUsual = () => { setTabs(null); $('#tabs').innerHTML = tabRows(); };
+document.addEventListener('pointerdown', e => {
+  const li = e.target.closest?.('#tabs li'); if (!li || e.target.closest('button') || (e.pointerType !== 'mouse' && !e.target.closest('.grip'))) return; e.preventDefault(); const ol = li.parentNode; li.classList.add('lift'); ol.setPointerCapture(e.pointerId);
+  const move = m => { const o = [...ol.children].find(n => { const r = n.getBoundingClientRect(); return n !== li && m.clientY > r.top + r.height * .25 && m.clientY < r.bottom - r.height * .25; }); if (o) ol.insertBefore(li, li.compareDocumentPosition(o) & 4 ? o.nextSibling : o); };
+  const end = () => { ol.removeEventListener('pointermove', move); ol.removeEventListener('pointerup', end); ol.removeEventListener('pointercancel', end); setTabs([...ol.children].map(n => n.dataset.tab)); ol.innerHTML = tabRows(); };
+  ol.addEventListener('pointermove', move); ol.addEventListener('pointerup', end); ol.addEventListener('pointercancel', end);
+});
 /* ---- menu, backup, look ---- */
-DO.menu = () => { const small = innerWidth <= 760, P = [['departments', 'Departments'], ['todos', 'To do'], ['officers', 'Officers'], ['trends', 'Trends']].filter(p => maySee(p[0])); box({ title: 'More', cls: 'menu', html: () => `<ul>${small ? P.map(([h, l]) => `<li><a href="#${h}">${l}</a></li>`).join('') : ''}${admin() ? '<li><a href="#access">Who can see what</a></li>' : ''}<li><button data-do="data">Where this data comes from</button></li><li><button data-do="backup">Save a backup of what is on screen</button></li><li><button data-do="reload">Refresh the live tasks</button></li></ul><h2>Look</h2><div class="seg">${[['', 'As the device'], ['light', 'Light'], ['dark', 'Dark']].map(([k, l]) => `<button data-do="look:${k}" aria-pressed="${pref.get('look', '') === k}">${l}</button>`).join('')}</div>${UI.as ? `<div class="go">${btn(`Stop seeing as ${esc(viewer().name)}`, 'as:', 'line')}</div>` : ''}` }); };
+DO.menu = () => { const small = innerWidth <= 760, P = tabs().slice(4).map(k => [k, TABS[k]]); box({ title: 'More', cls: 'menu', html: () => `<ul>${small ? P.map(([h, l]) => `<li><a href="#${h}">${l}</a></li>`).join('') : ''}<li><button data-do="tabs">Arrange the tabs</button></li>${admin() ? '<li><a href="#access">Who can see what</a></li>' : ''}<li><button data-do="data">Where this data comes from</button></li><li><button data-do="backup">Save a backup of what is on screen</button></li><li><button data-do="reload">Refresh the live tasks</button></li></ul><h2>Look</h2><div class="seg">${[['', 'As the device'], ['light', 'Light'], ['dark', 'Dark']].map(([k, l]) => `<button data-do="look:${k}" aria-pressed="${pref.get('look', '') === k}">${l}</button>`).join('')}</div>${UI.as ? `<div class="go">${btn(`Stop seeing as ${esc(viewer().name)}`, 'as:', 'line')}</div>` : ''}` }); };
 const setLook = k => { if (k) document.documentElement.dataset.theme = k; else delete document.documentElement.dataset.theme; };
 DO.look = k => { pref.set('look', k); setLook(k); drawBox(); };
 DO.backup = () => { shut($('#dlg')); save(`review-dashboard-backup-${today()}.json`, new Blob([JSON.stringify(toBackup(), null, 1)], { type: 'application/json' })); };

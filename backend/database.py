@@ -59,6 +59,7 @@ def apply_non_destructive_migrations():
             ("email", "VARCHAR"),
             ("role", "VARCHAR DEFAULT 'viewer'"),
             ("module_access", "TEXT"),
+            ("page_order", "TEXT"),
             ("hint", "VARCHAR"),
             ("reset_token", "VARCHAR"),
             ("reset_token_expiry", "TIMESTAMP"),

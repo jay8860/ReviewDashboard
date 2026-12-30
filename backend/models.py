@@ -44,6 +44,7 @@ class User(Base):
     hashed_password = Column(String)
     role = Column(String, default="viewer")  # admin | viewer
     module_access = Column(Text, nullable=True, default="[]")  # JSON array of module keys
+    page_order = Column(Text, nullable=True)           # JSON array of page names: this user's own order of the tabs
     hint = Column(String, nullable=True)
     reset_token = Column(String, nullable=True)
     reset_token_expiry = Column(DateTime(timezone=True), nullable=True)
