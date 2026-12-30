@@ -17,6 +17,7 @@ BACKUP_MODELS: List[Type] = [
     models.Department,
     models.Employee,
     models.AgendaPoint,
+    models.AgendaUpdate,
     models.DepartmentMeeting,
     models.DeptDataGrid,
     models.Task,

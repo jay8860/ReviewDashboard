@@ -639,6 +639,7 @@ def delete_task(task_id: int, db: Session = Depends(get_db)):
     task = db.query(models.Task).filter(models.Task.id == task_id).first()
     if not task:
         raise HTTPException(status_code=404, detail="Task not found")
+    db.query(models.AgendaPoint).filter(models.AgendaPoint.direction_task_id == task_id).update({"direction_task_id": None}, synchronize_session=False)
     db.delete(task)
     db.commit()
     return {"message": "Deleted"}

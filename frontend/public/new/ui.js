@@ -89,7 +89,7 @@ function sendLinks() {
 ON.sendAdd = v => { const p = staff(v); if (p) { const a = !SB.own && SB.to.length === 1 && SB.to[0]; if (a && SB.text.startsWith(a.first + ',')) SB.text = NAME + SB.text.slice(a.first.length); if (a) SB.text = SB.text.replace(`'${a.name}${a.des ? ` (${a.des})` : ''}'`, `'${FULL}'`); SB.to = reach([...SB.to, p]); drawSend(); } };
 DO.sendOff = id => { SB.to = SB.to.filter(p => p.id !== id); drawSend(); };
 DO.sendOk = () => { shut($('#msg')); SB.onOk?.(SB); };
-const agendaText = (d, m) => `Meeting Agenda - ${d ? d.name : 'Department'}\nDate: ${longDay(m.date)}${m.time ? `\nTime: ${clock(m.time)}` : ''}${m.venue ? `\nVenue: ${m.venue}` : ''}${m.with ? `\nAttendees: ${m.with}` : ''}\n\nAgenda Points:\n${m.snap.length ? m.snap.map((a, i) => `${i + 1}. ${a.title || 'Agenda Item'}${a.details ? `\n   - ${a.details}` : ''}`).join('\n') : 'No agenda points attached.'}${m.notes ? `\n\nNotes:\n${m.notes}` : ''}\n\nPlease ensure your presence and come prepared.`;
+const agendaText = (d, m) => `Meeting Agenda - ${d ? d.name : 'Department'}\nDate: ${longDay(m.date)}${m.time ? `\nTime: ${clock(m.time)}` : ''}${m.venue ? `\nVenue: ${m.venue}` : ''}${m.with ? `\nAttendees: ${m.with}` : ''}\n\nAgenda Points:\n${m.snap.length ? m.snap.slice(0, 40).map((a, i) => `${i + 1}. ${a.title || 'Agenda Item'}${a.details ? `\n   - ${a.details}` : ''}`).join('\n') + (m.snap.length > 40 ? `\nand ${m.snap.length - 40} more points of the review sheet` : '') : 'No agenda points attached.'}${m.notes ? `\n\nNotes:\n${m.notes}` : ''}\n\nPlease ensure your presence and come prepared.`;
 
 /* ---- plain Markdown to safe HTML ---- */
 function md(src) {

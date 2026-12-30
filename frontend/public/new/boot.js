@@ -149,7 +149,7 @@ addEventListener('hashchange', go);
 let rz, lastW = innerWidth; new ResizeObserver(() => { if (innerWidth === lastW && Field.W === innerWidth) return; clearTimeout(rz); rz = setTimeout(() => { lastW = Field.W = innerWidth; if (S.page === 'today') Field.draw(); else { splitOnly(); drawBacklog(); mapFit(true); } }, 80); }).observe(document.documentElement);
 
 async function start(d) {
-  if (d && d.f) S.f = { ...S.f, ...d.f }; if (d && d.draft) draft = d.draft; setLook(pref.get('look', '')); S.view = pref.get('taskView', 'list'); UI.dept.view = pref.get('deptView', 'time');
+  if (d && d.f) S.f = { ...S.f, ...d.f }; if (d && d.draft) draft = d.draft; setLook(pref.get('look', '')); S.view = pref.get('taskView', 'list'); UI.dept.view = pref.get('deptView2', 'sheet');
   Object.assign(DB, sampleStore()); S.tasks = sampleTasks(); go(); document.fonts.ready.then(() => S.page === 'today' && Field.draw());
   const k = await keep.get(); if (k && k.j) { try { openBackup(k.j, k.name); DB.kept = true; toast(`Showing your backup, ${k.name}`); return; } catch { keep.clear(); } }
   goLive();

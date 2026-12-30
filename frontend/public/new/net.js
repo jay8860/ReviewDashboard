@@ -78,13 +78,13 @@ function differences() {
   } return out;
 }
 /* A new entry has a passing number until the server gives it the real one. */
-const ID_FIELDS = ['id', 'dept', 'meet', 'session', 'prog', 'check', 'task', 'who', 'event', 'gp'];
+const ID_FIELDS = ['id', 'dirTask', 'dept', 'meet', 'session', 'prog', 'check', 'task', 'who', 'event', 'gp'];
 function realIds() {
   const M = Net.ids; if (!Object.keys(M).length) return; const fix = o => { for (const k of ID_FIELDS) if (typeof o[k] === 'string' && M[o[k]]) o[k] = String(M[o[k]]); };
   for (const k in DB) if (Array.isArray(DB[k])) DB[k].forEach(o => o && typeof o === 'object' && fix(o)); DB.events.forEach(e => { const m = /^field_visit_draft:(.+)$/.exec(e.source || ''); if (m && M[m[1]]) e.source = 'field_visit_draft:' + M[m[1]]; });
   for (const d in DB.grids) if (M[d]) { DB.grids[M[d]] = DB.grids[d]; delete DB.grids[d]; } for (const d in DB.grids) if (!DB.grids[d].raw && M['grid' + d]) DB.grids[d].raw = { id: M['grid' + d] }; if (!DB.plan.raw && M.plan1) DB.plan.raw = { id: M.plan1 };
   S.tasks.forEach(t => { fix(t); t.who.forEach(fix); }); const one = x => M[x] ? String(M[x]) : x, set = s => { for (const x of [...s]) if (M[x]) { s.delete(x); s.add(String(M[x])); } };
-  if (sheetId) sheetId = one(sheetId); S.order = (S.order || []).map(one); [S.picked, S.edit, UI.visit.picked, UI.todo.picked].forEach(s => s instanceof Set && set(s)); UI.visit.gp = one(UI.visit.gp); if (UI.visit.last) UI.visit.last = UI.visit.last.map(one); R.q.forEach(c => { c.id = one(c.id); }); for (const m of [R.log, R.said]) for (const [k, v] of [...m]) if (M[k]) { m.delete(k); m.set(String(M[k]), v); }
+  if (sheetId) sheetId = one(sheetId); pbIds(one); S.order = (S.order || []).map(one); [S.picked, S.edit, UI.visit.picked, UI.todo.picked].forEach(s => s instanceof Set && set(s)); UI.visit.gp = one(UI.visit.gp); if (UI.visit.last) UI.visit.last = UI.visit.last.map(one); R.q.forEach(c => { c.id = one(c.id); }); for (const m of [R.log, R.said]) for (const [k, v] of [...m]) if (M[k]) { m.delete(k); m.set(String(M[k]), v); }
   for (const k in DB.placed) if (M[DB.placed[k]] || M[k]) { const v = DB.placed[k]; delete DB.placed[k]; DB.placed[M[k] || k] = String(M[v] || v); } DB.notVisit = DB.notVisit.map(k => k.replace(/^t:([^:]+):/, (m, g) => M[g] ? `t:${M[g]}:` : m));
   if (S.arg && M[S.arg]) { const h = location.hash.replace('-' + S.arg, '-' + M[S.arg]); S.arg = String(M[S.arg]); history.replaceState(null, '', h); }
 }
@@ -185,7 +185,7 @@ ON.gpCsv = async (_, el) => {
 /* ---- begin ---- */
 (async () => {
   document.body.classList.add('dash'); $('#menuBtn').insertAdjacentHTML('afterend', '<button type="button" class="design inTop" role="switch" aria-checked="true" data-do="oldDesign" data-tip="Switch off to go back to the old design"><span>New design</span><i></i></button>');
-  setLook(pref.get('look', '')); S.view = pref.get('taskView', 'list'); UI.dept.view = pref.get('deptView', 'time'); if (!token()) return location.replace('/login'); $('#view').innerHTML = '<div class="page"><p class="none">Opening your dashboard…</p></div>'; pill();
+  setLook(pref.get('look', '')); S.view = pref.get('taskView', 'list'); UI.dept.view = pref.get('deptView2', 'sheet'); if (!token()) return location.replace('/login'); $('#view').innerHTML = '<div class="page"><p class="none">Opening your dashboard…</p></div>'; pill();
   try { takeState(await api('/workspace/state')); } catch (e) { if (e.status !== 401) $('#view').innerHTML = `<div class="page"><p class="err">The dashboard could not be opened. ${esc(e.message)}</p><div class="go"><button class="solid" onclick="location.reload()">Try again</button><button class="line" onclick="localStorage.design='old';location.assign('/')">Open the old design</button></div></div>`; return; }
   pref.set('design', 'new'); go(); document.fonts.ready.then(() => S.page === 'today' && Field.draw()); pill(); if (maySee('planner') && DB.set.ics) setTimeout(() => readCalendar(true), 2500);
 })();

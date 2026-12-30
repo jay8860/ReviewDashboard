@@ -43,6 +43,7 @@ RULES: List[Tuple[str, "re.Pattern[str]", FrozenSet[str]]] = [(methods, re.compi
     ("GET", r"departments/\d+/(agenda|meetings)", READS_DEPARTMENTS),
     ("POST PUT DELETE", r"departments/\d+/meetings(/\d+)?", m("departments", "planner")),
     ("GET POST PUT DELETE", r"departments/.*", m("departments")),
+    ("GET POST PUT DELETE", r"sheets/.*", m("departments")),
     ("GET", r"reviews/.*", READS_DEPARTMENTS),
     ("POST PUT DELETE", r"reviews/.*", m("departments")),
     ("GET", r"tasks/.*", READS_TASKS),

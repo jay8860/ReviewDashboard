@@ -12,7 +12,7 @@ import models
 from seed_auth import seed_admin
 from seed_departments import seed_departments_and_agenda
 from seed_employees import seed_special_employees
-from routers import auth, departments, reviews, tasks, planner, employees, field_visits, todos, analytics, backup, task_attachments, telegram, agent_api, oauth, mcp_server, workspace
+from routers import auth, departments, reviews, tasks, planner, employees, field_visits, todos, analytics, backup, task_attachments, telegram, agent_api, oauth, mcp_server, workspace, sheets
 from routers.guard import guard
 
 # Startup environment validation
@@ -77,6 +77,8 @@ app.include_router(task_attachments.router, prefix="/api/tasks", tags=["task-att
 app.include_router(telegram.router, prefix="/api/telegram", tags=["telegram"])
 app.include_router(agent_api.router, prefix="/api/agent", tags=["agent"])
 app.include_router(workspace.router, prefix="/api/workspace", tags=["workspace"])
+app.include_router(sheets.router, prefix="/api/sheets", tags=["sheets"], dependencies=SIGNED_IN)
+app.include_router(sheets.fill_router, prefix="/api/fill", tags=["fill"])  # no sign-in: the address itself is the key
 app.include_router(oauth.router, tags=["oauth"])
 app.include_router(mcp_server.router, tags=["mcp"])
 
@@ -119,6 +121,13 @@ if os.path.exists(frontend_dist):
     @app.get("/new")
     def new_design_root():
         return RedirectResponse("/new/")
+
+    # The page a department fills. It holds nothing by itself; the figures come from /api/fill with the key in the address.
+    @app.get("/fill/{key}")
+    def fill_page(key: str):
+        return FileResponse(os.path.join(new_design, "fill.html"), headers={
+            "Cache-Control": "no-cache", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex, nofollow", "X-Frame-Options": "DENY",
+        })
 
     @app.get("/new/{name:path}")
     def serve_new_design(request: Request, name: str = ""):

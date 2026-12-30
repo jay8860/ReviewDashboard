@@ -32,6 +32,7 @@ from routers.auth import get_current_user, parse_module_access, user_to_dict
 from routers.field_visits import _ensure_default_gp_master
 from routers.guard import remember_browser
 from routers.planner import _get_or_create_settings, _normalize_event_type, _normalize_status
+from routers.sheets import FIGURES, log_point
 from routers.tasks import _normalize_task_status, _sync_task_statuses, generate_task_number
 
 router = APIRouter()
@@ -65,10 +66,10 @@ _TASK_READ = mods("tasks", "overview", "analytics", "employees", "departments", 
 TABLES: "OrderedDict[str, Spec]" = OrderedDict([
     ("departments", Spec(models.Department, ANY, _DEPT, _DEPT)),
     ("employees", Spec(models.Employee, ANY, mods("employees"), mods("employees"))),
-    ("agenda_points", Spec(models.AgendaPoint, _DEPT_READ, _DEPT, _DEPT)),
     ("department_meetings", Spec(models.DepartmentMeeting, _DEPT_READ, mods("departments", "planner"), mods("departments", "planner"))),
     ("dept_data_grids", Spec(models.DeptDataGrid, _DEPT, _DEPT, _DEPT)),
     ("tasks", Spec(models.Task, _TASK_READ, mods("tasks", "todos", "departments"), mods("tasks"), read_only={"steno_comment_updated_at"})),
+    ("agenda_points", Spec(models.AgendaPoint, _DEPT_READ, _DEPT, _DEPT)),
     ("review_programs", Spec(models.ReviewProgram, _DEPT_READ, _DEPT, _DEPT)),
     ("review_sessions", Spec(models.ReviewSession, _DEPT_READ, _DEPT, _DEPT)),
     ("action_points", Spec(models.ActionPoint, _DEPT_READ | mods("tasks"), _DEPT, _DEPT)),
@@ -374,6 +375,8 @@ def save_changes(
             db.add(row)
             db.flush()
             ids[text_id] = row.id
+            if ch.table == "agenda_points" and any(values.get(k) for k in FIGURES):
+                log_point(db, row)
             touched.append((ch.table, row))
 
         for ch in data.changes:
@@ -387,6 +390,7 @@ def save_changes(
                 continue
             values = usable(spec, ch.values)
             _tidy(ch.table, values)
+            before = [getattr(row, k) for k in FIGURES] if ch.table == "agenda_points" else None
             for key, value in values.items():
                 now = getattr(row, key)
                 if key in ch.was and not _same(now, ch.was[key]) and not _same(now, value):
@@ -410,6 +414,8 @@ def save_changes(
                 setattr(row, key, _coerce(spec.model.__table__.c[key], f"{now}\n{text}" if now else text))
                 if key == "steno_comment":
                     row.steno_comment_updated_at = datetime.utcnow()
+            if before is not None and before != [getattr(row, k) for k in FIGURES]:
+                log_point(db, row)
             touched.append((ch.table, row))
         db.flush()
 
@@ -427,6 +433,7 @@ def save_changes(
             if row:
                 if ch.table == "tasks":
                     db.query(models.TodoItem).filter(models.TodoItem.linked_task_id == row.id).update({"linked_task_id": None}, synchronize_session=False)
+                    db.query(models.AgendaPoint).filter(models.AgendaPoint.direction_task_id == row.id).update({"direction_task_id": None}, synchronize_session=False)
                 if ch.table == "department_meetings":
                     db.query(models.PlannerEvent).filter(models.PlannerEvent.department_meeting_id == row.id).update({"department_meeting_id": None}, synchronize_session=False)
                 if ch.table == "planner_events":

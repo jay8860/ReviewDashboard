@@ -78,6 +78,7 @@ class Department(Base):
     data_grid = relationship("DeptDataGrid", back_populates="department", uselist=False, cascade="all, delete-orphan")
     document_attachments = relationship("DocumentAttachment", back_populates="department", cascade="all, delete-orphan")
     field_visit_drafts = relationship("FieldVisitDraft", back_populates="department", cascade="all, delete-orphan")
+    sheet_links = relationship("SheetLink", cascade="all, delete-orphan")
     todo_items = relationship("TodoItem", back_populates="department")
 
 # ─── Employee ─────────────────────────────────────────────────────────────────
@@ -364,10 +365,67 @@ class AgendaPoint(Base):
     details = Column(Text, nullable=True)              # Optional notes/details
     status = Column(String, default="Open")            # Open | Done | Deferred
     order_index = Column(Integer, default=0)           # For manual ordering
+    # The review sheet: what is measured, against what, and where it stands. All optional.
+    section = Column(String, nullable=True)            # staff | works | money | schemes | services | projects | proposals
+    part = Column(String, nullable=True)               # e.g. "Fisheries" inside Agri and Allied
+    kind = Column(String, nullable=True)               # number | step
+    unit = Column(String, nullable=True)               # e.g. "%", "Rs lakh"
+    by_block = Column(Boolean, nullable=True)
+    rule = Column(String, nullable=True)               # year | full | limit
+    officers = Column(Text, nullable=True)             # posts, separated by commas
+    origin = Column(String, nullable=True)             # yours | collector | suggested
+    target = Column(Text, nullable=True)               # JSON: {"all": 100} or {"Dhamtari": 40, ...}
+    target_note = Column(Text, nullable=True)          # the target in words
+    achieved = Column(Text, nullable=True)             # JSON, like target
+    step = Column(String, nullable=True)               # not_started | in_progress | done | stuck
+    remark = Column(Text, nullable=True)
+    reported_at = Column(DateTime(timezone=True), nullable=True)
+    reported_by = Column(String, nullable=True)
+    reported_via = Column(String, nullable=True)       # link | typed | the name of a file and its slide
+    last_achieved = Column(Text, nullable=True)        # as it stood when the last review was finished
+    last_step = Column(String, nullable=True)
+    last_on = Column(Date, nullable=True)
+    direction = Column(Text, nullable=True)            # the latest direction; it also lives as a task
+    direction_to = Column(String, nullable=True)
+    direction_due = Column(Date, nullable=True)
+    direction_on = Column(Date, nullable=True)
+    direction_task_id = Column(Integer, ForeignKey("tasks.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
     department = relationship("Department", back_populates="agenda_points")
+    updates = relationship("AgendaUpdate", cascade="all, delete-orphan")
+
+
+# ─── Review sheet: history of every figure, and the links that departments fill ──
+
+class AgendaUpdate(Base):
+    __tablename__ = "agenda_updates"
+    id = Column(Integer, primary_key=True, index=True)
+    agenda_point_id = Column(Integer, ForeignKey("agenda_points.id"), nullable=False, index=True)
+    target = Column(Text, nullable=True)
+    achieved = Column(Text, nullable=True)
+    step = Column(String, nullable=True)
+    remark = Column(Text, nullable=True)
+    by = Column(String, nullable=True)
+    via = Column(String, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class SheetLink(Base):
+    __tablename__ = "sheet_links"
+    id = Column(Integer, primary_key=True, index=True)
+    department_id = Column(Integer, ForeignKey("departments.id"), nullable=False, index=True)
+    label = Column(String, nullable=False)             # the post that fills it
+    block = Column(String, nullable=True)              # only this block's column
+    part = Column(String, nullable=True)               # only this part of the department
+    nonce = Column(String, nullable=False)             # with the server's secret this makes the address
+    closes_at = Column(DateTime(timezone=True), nullable=False)
+    is_open = Column(Boolean, default=True)
+    created_by = Column(String, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    opened_at = Column(DateTime(timezone=True), nullable=True)
+    saved_at = Column(DateTime(timezone=True), nullable=True)
 
 
 # ─── Department Meeting ───────────────────────────────────────────────────────

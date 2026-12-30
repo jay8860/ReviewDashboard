@@ -1,13 +1,6 @@
 from sqlalchemy.orm import Session
-import re
 
 import models
-
-
-def _norm(text: str) -> str:
-    base = (text or "").strip().lower()
-    base = re.sub(r"[^a-z0-9 ]", " ", base)
-    return re.sub(r"\s+", " ", base).strip()
 
 
 SEED_DEPARTMENTS = [
@@ -17,11 +10,6 @@ SEED_DEPARTMENTS = [
         "description": "District Mineral Foundation planning and service-delivery oversight.",
         "color": "amber",
         "icon": "Building2",
-        "match_names": [
-            "District Mineral Foundation (DMF)",
-            "District Mineral Foundation",
-            "DMF",
-        ],
         "agenda": [
             {
                 "title": "Annual Action Plan (AAP)",
@@ -71,11 +59,6 @@ SEED_DEPARTMENTS = [
         "description": "Primary and secondary school governance, outcomes, and infrastructure.",
         "color": "indigo",
         "icon": "Building2",
-        "match_names": [
-            "Education (Primary & Secondary)",
-            "Education Department",
-            "Education",
-        ],
         "agenda": [
             {
                 "title": "Atmanand School Excellence",
@@ -125,11 +108,6 @@ SEED_DEPARTMENTS = [
         "description": "Public health systems, maternal-child outcomes, and disease control.",
         "color": "emerald",
         "icon": "Building2",
-        "match_names": [
-            "Health & Wellness",
-            "Health",
-            "Health Department",
-        ],
         "agenda": [
             {
                 "title": "Haat-Bazaar Clinic",
@@ -179,10 +157,6 @@ SEED_DEPARTMENTS = [
         "description": "Residential software training, employability, and placement outcomes.",
         "color": "violet",
         "icon": "Building2",
-        "match_names": [
-            "Navgurukul (Software Engineering)",
-            "Navgurukul",
-        ],
         "agenda": [
             {
                 "title": "Curriculum Mastery",
@@ -228,11 +202,6 @@ SEED_DEPARTMENTS = [
         "description": "Skilling, placement, and livelihood pathway governance.",
         "color": "teal",
         "icon": "Building2",
-        "match_names": [
-            "Skill Development & Livelihood College",
-            "Livelihood College",
-            "Skill Development",
-        ],
         "agenda": [
             {
                 "title": "Nodal Oversight",
@@ -278,11 +247,6 @@ SEED_DEPARTMENTS = [
         "description": "Rural industrial parks, SHG enterprises, and value-addition chains.",
         "color": "orange",
         "icon": "Building2",
-        "match_names": [
-            "Maatikala & RIPA (Rural Industrial Parks)",
-            "Maatikala & RIPA",
-            "RIPA",
-        ],
         "agenda": [
             {
                 "title": "Entrepreneur Selection",
@@ -328,11 +292,6 @@ SEED_DEPARTMENTS = [
         "description": "Nodal oversight for Kendriya Vidyalaya institutional readiness.",
         "color": "sky",
         "icon": "Building2",
-        "match_names": [
-            "Kendriya Vidyalaya (Nodal)",
-            "Kendriya Vidyalaya",
-            "KV",
-        ],
         "agenda": [
             {
                 "title": "VMC Meetings",
@@ -362,11 +321,6 @@ SEED_DEPARTMENTS = [
         "description": "Science center operations and tribal museum curation governance.",
         "color": "rose",
         "icon": "Building2",
-        "match_names": [
-            "Science Centre & Tribal Museum",
-            "Science Centre",
-            "Tribal Museum",
-        ],
         "agenda": [
             {
                 "title": "Science Centre Maintenance",
@@ -396,11 +350,6 @@ SEED_DEPARTMENTS = [
         "description": "Collector-level interdepartmental and time-limit issue review.",
         "color": "indigo",
         "icon": "Building2",
-        "match_names": [
-            "Collector's Time Limit (TL) Agenda",
-            "Collector Time Limit Agenda",
-            "TL Agenda",
-        ],
         "agenda": [
             {
                 "title": "Inter-Departmental Convergence",
@@ -431,127 +380,26 @@ SEED_DEPARTMENTS = [
 ]
 
 
-def _find_department(existing_departments: list[models.Department], aliases: list[str]) -> models.Department | None:
-    alias_keys = {_norm(x) for x in aliases if x}
-    for dept in existing_departments:
-        if _norm(dept.name) in alias_keys:
-            return dept
-    return None
-
-
 def seed_departments_and_agenda(db: Session):
-    existing_departments = db.query(models.Department).all()
-    created_departments = 0
-    touched_departments = 0
-    added_agenda = 0
-    updated_agenda = 0
-
-    for seed_dept in SEED_DEPARTMENTS:
-        aliases = seed_dept.get("match_names") or [seed_dept["name"]]
-        dept = _find_department(existing_departments, aliases)
-        is_new_department = False
-
-        if not dept:
-            dept = models.Department(
-                name=seed_dept["name"],
-                short_name=seed_dept.get("short_name"),
-                description=seed_dept.get("description"),
-                category_name="General",
-                category_order=0,
-                display_order=len(existing_departments),
-                priority_level="Normal",
-                color=seed_dept.get("color", "indigo"),
-                icon=seed_dept.get("icon", "Building2"),
-                is_active=True,
-            )
-            db.add(dept)
-            db.flush()
-            existing_departments.append(dept)
-            created_departments += 1
-            is_new_department = True
-        else:
-            changed = False
-            if not (dept.short_name or "").strip() and seed_dept.get("short_name"):
-                dept.short_name = seed_dept["short_name"]
-                changed = True
-            if not (dept.description or "").strip() and seed_dept.get("description"):
-                dept.description = seed_dept["description"]
-                changed = True
-            if not (dept.color or "").strip() and seed_dept.get("color"):
-                dept.color = seed_dept["color"]
-                changed = True
-            if not (dept.icon or "").strip() and seed_dept.get("icon"):
-                dept.icon = seed_dept["icon"]
-                changed = True
-            if not (dept.category_name or "").strip():
-                dept.category_name = "General"
-                changed = True
-            if dept.category_order is None:
-                dept.category_order = 0
-                changed = True
-            if dept.display_order is None:
-                dept.display_order = 0
-                changed = True
-            if not (dept.priority_level or "").strip():
-                dept.priority_level = "Normal"
-                changed = True
-            if dept.is_active is False:
-                dept.is_active = True
-                changed = True
-            if changed:
-                touched_departments += 1
-
-        # Do not mutate agenda for existing departments on startup.
-        # Existing data is user-managed and must remain stable across deploys.
-        if not is_new_department:
-            continue
-
-        existing_agenda = db.query(models.AgendaPoint).filter(
-            models.AgendaPoint.department_id == dept.id
-        ).all()
-        agenda_by_norm_title = {_norm(item.title): item for item in existing_agenda}
-        max_order = max([(item.order_index or 0) for item in existing_agenda], default=0)
-
-        for idx, seed_agenda in enumerate(seed_dept["agenda"], start=1):
-            title = (seed_agenda.get("title") or "").strip()
-            details = (seed_agenda.get("details") or "").strip() or None
-            if not title:
-                continue
-
-            key = _norm(title)
-            existing_item = agenda_by_norm_title.get(key)
-            if existing_item:
-                changed = False
-                if not (existing_item.details or "").strip() and details:
-                    existing_item.details = details
-                    changed = True
-                if existing_item.order_index is None:
-                    existing_item.order_index = idx
-                    changed = True
-                if not (existing_item.status or "").strip():
-                    existing_item.status = "Open"
-                    changed = True
-                if changed:
-                    updated_agenda += 1
-                continue
-
-            max_order += 1
-            db.add(
-                models.AgendaPoint(
-                    department_id=dept.id,
-                    title=title,
-                    details=details,
-                    status="Open",
-                    order_index=max_order,
-                )
-            )
-            added_agenda += 1
-
+    """Only for a new, empty dashboard. Departments that were renamed, merged, set aside or deleted stay that way."""
+    if db.query(models.Department.id).first():
+        return
+    for place, seed_dept in enumerate(SEED_DEPARTMENTS):
+        dept = models.Department(
+            name=seed_dept["name"],
+            short_name=seed_dept.get("short_name"),
+            description=seed_dept.get("description"),
+            category_name="General",
+            category_order=0,
+            display_order=place,
+            priority_level="Normal",
+            color=seed_dept.get("color", "indigo"),
+            icon=seed_dept.get("icon", "Building2"),
+            is_active=True,
+        )
+        db.add(dept)
+        db.flush()
+        for order, item in enumerate(seed_dept["agenda"], start=1):
+            db.add(models.AgendaPoint(department_id=dept.id, title=item["title"], details=item.get("details"), status="Open", order_index=order))
     db.commit()
-    print(
-        "✅ Department seed complete: "
-        f"created_departments={created_departments}, "
-        f"updated_departments={touched_departments}, "
-        f"added_agenda={added_agenda}, "
-        f"updated_agenda={updated_agenda}"
-    )
+    print(f"Department seed complete: {len(SEED_DEPARTMENTS)} departments")
