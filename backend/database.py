@@ -225,6 +225,10 @@ def apply_non_destructive_migrations():
             ("direction_on", "DATE"),
             ("direction_task_id", "INTEGER"),
             ("extra", "TEXT"),
+            ("task_ids", "TEXT"),
+        ],
+        "sheet_links": [
+            ("points", "TEXT"),
         ],
         "agenda_updates": [
             ("extra", "TEXT"),

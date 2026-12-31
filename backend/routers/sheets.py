@@ -91,8 +91,17 @@ def _sign(link: models.SheetLink) -> str:
     return hmac.new(f"fill:{secret}".encode(), f"{link.id}:{link.department_id}:{link.nonce}".encode(), hashlib.sha256).hexdigest()[:32]
 
 
+def _chosen(link: models.SheetLink) -> Optional[set]:
+    try:
+        value = json.loads(link.points) if link.points else None
+    except ValueError:
+        return None
+    return {int(i) for i in value if isinstance(i, int)} if isinstance(value, list) and value else None
+
+
 def _scope(link: models.SheetLink, points: List[models.AgendaPoint]) -> List[models.AgendaPoint]:
-    rows = [p for p in points if (p.status or "Open") == "Open" and (not link.part or (p.part or "") == link.part)]
+    chosen = _chosen(link)
+    rows = [p for p in points if (p.status or "Open") == "Open" and (not link.part or (p.part or "") == link.part) and (chosen is None or p.id in chosen)]
     if link.block:
         rows = [p for p in rows if p.by_block and (p.kind or "") == "number" and not _not_here(p, link.block)]
     return rows
@@ -115,7 +124,7 @@ def _link_dict(db: Session, link: models.SheetLink, points: List[models.AgendaPo
         "id": link.id, "label": link.label, "block": link.block or "", "part": link.part or "", "key": f"{link.id}-{_sign(link)}",
         "closes_at": _stamp(link.closes_at), "open": bool(link.is_open) and _utc(link.closes_at) > _now(),
         "created_at": _stamp(link.created_at), "opened_at": _stamp(link.opened_at), "saved_at": _stamp(link.saved_at),
-        "lines": len(scope), "filled": len(scope & done),
+        "lines": len(scope), "filled": len(scope & done), "chosen": _chosen(link) is not None,
     }
 
 
@@ -124,6 +133,7 @@ class NewLink(BaseModel):
     block: str = ""
     part: str = Field(default="", max_length=120)
     closes_at: datetime
+    points: Optional[List[int]] = Field(default=None, max_length=1000)
 
 
 class LinkChange(BaseModel):
@@ -178,6 +188,7 @@ def create_links(department_id: int, data: List[NewLink], db: Session = Depends(
         if item.block and item.block not in BLOCKS:
             raise HTTPException(status_code=422, detail="Unknown block")
         link = models.SheetLink(department_id=department_id, label=item.label.strip(), block=item.block or None, part=item.part.strip() or None,
+                                points=json.dumps(sorted(set(item.points))) if item.points else None,
                                 nonce=secrets.token_hex(8), closes_at=_good_end(item.closes_at), is_open=True, created_by=user.username, created_at=_now())
         db.add(link)
         links.append(link)

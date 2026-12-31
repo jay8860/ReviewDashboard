@@ -392,6 +392,7 @@ class AgendaPoint(Base):
     direction_on = Column(Date, nullable=True)
     direction_task_id = Column(Integer, ForeignKey("tasks.id", ondelete="SET NULL"), nullable=True)
     extra = Column(Text, nullable=True)                # JSON: {"name of an added column": "text"}
+    task_ids = Column(Text, nullable=True)             # JSON: ids of existing tasks followed under this point
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
@@ -422,6 +423,7 @@ class SheetLink(Base):
     label = Column(String, nullable=False)             # the post that fills it
     block = Column(String, nullable=True)              # only this block's column
     part = Column(String, nullable=True)               # only this part of the department
+    points = Column(Text, nullable=True)               # JSON: only these agenda points; empty means all of them
     nonce = Column(String, nullable=False)             # with the server's secret this makes the address
     closes_at = Column(DateTime(timezone=True), nullable=False)
     is_open = Column(Boolean, default=True)

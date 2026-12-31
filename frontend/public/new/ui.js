@@ -32,11 +32,12 @@ DO.sure = () => { shut($('#yes')); const f = SURE; SURE = null; f && f(); };
 let keepSafe = () => {};
 /* ---- find an officer by name or post: used wherever somebody is chosen ---- */
 let pfQuiet = false;
-const finder = (label, not = [], what = '') => `<span class="pf" data-what="${esc(what)}" data-not="${esc(not.join(','))}"><input type="search" data-on="pf" autocomplete="off" role="combobox" aria-expanded="false" placeholder="${esc(label)}" aria-label="${esc(label)}"><ul role="listbox" hidden></ul></span>`;
+const finder = (label, not = [], what = '', dept = '') => `<span class="pf" data-what="${esc(what)}" data-not="${esc(not.join(','))}"${dept ? ` data-dept="${esc(dept)}"` : ''}><input type="search" data-on="pf" autocomplete="off" role="combobox" aria-expanded="false" placeholder="${esc(label)}" aria-label="${esc(label)}"><ul role="listbox" hidden></ul></span>`;
 const pfOff = keep => $$('.pf ul:not([hidden])').forEach(u => { if (u.parentNode === keep) return; u.hidden = true; $('input', u.parentNode).setAttribute('aria-expanded', 'false'); });
 function pfDraw(p) {
-  const w = $('input', p).value.toLowerCase().split(/\s+/).filter(Boolean), not = p.dataset.not.split(','), l = people().filter(o => !not.includes(o.id) && w.every(k => (o.name + ' ' + o.des).toLowerCase().includes(k))), u = $('ul', p); pfOff(p);
-  u.innerHTML = l.map((o, i) => `<li><button type="button" role="option" tabindex="-1" data-do="pfPick:${esc(o.id)}" aria-selected="${!i && !!w.length}"><b>${esc(o.name)}</b><small>${esc(o.des)}</small></button></li>`).join('') || '<li class="none">No officer matches.</li>'; u.hidden = false; u.scrollTop = 0; $('input', p).setAttribute('aria-expanded', 'true');
+  const w = $('input', p).value.toLowerCase().split(/\s+/).filter(Boolean), not = p.dataset.not.split(','), near = p.dataset.dept && typeof deptPeople === 'function' ? deptPeople(p.dataset.dept) : [], at = new Map(near.map((o, i) => [o.id, i])), u = $('ul', p); pfOff(p);
+  const l = people().filter(o => !not.includes(o.id) && w.every(k => (o.name + ' ' + o.des).toLowerCase().includes(k))).sort((x, y) => (at.has(x.id) ? at.get(x.id) : 1e4) - (at.has(y.id) ? at.get(y.id) : 1e4)), n = l.filter(o => at.has(o.id)).length;
+  u.innerHTML = l.map((o, i) => `${n && i === 0 ? '<li class="pfg">On this department’s agenda</li>' : ''}${n && i === n ? '<li class="pfg">Everyone else</li>' : ''}<li><button type="button" role="option" tabindex="-1" data-do="pfPick:${esc(o.id)}" aria-selected="${!i && !!w.length}"><b>${esc(o.name)}</b><small>${esc(o.des)}</small></button></li>`).join('') || '<li class="none">No officer matches.</li>'; u.hidden = false; u.scrollTop = 0; $('input', p).setAttribute('aria-expanded', 'true');
 }
 ON.pf = (_, el) => el.isConnected && pfDraw(el.closest('.pf'));
 DO.pfPick = (id, el) => { const p = el.closest('.pf'), c = p.closest('.choose'); if (!c) return swapTo(p.dataset.what, id); const k = rechoose(c, [...chosen(c), id]); pfQuiet = true; $('.pf input', k)?.focus({ preventScroll: true }); pfQuiet = false; };
@@ -48,9 +49,9 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Enter') { e.preventDefault(); if (!$('ul', p).hidden) l[at]?.click(); } if (e.key === 'Escape' && !$('ul', p).hidden) { e.preventDefault(); e.stopPropagation(); pfOff(); }
 });
 /* ---- a list of chosen officers kept in a hidden field ---- */
-const chooser = (name, ids, max = 99, label = 'Add an officer: name or post') => `<span class="tags choose" data-name="${name}" data-max="${max}" data-label="${label}"><input type="hidden" name="${name}" value="${esc(ids.join(','))}">${ids.map(id => { const p = staff(id); return p ? `<button type="button" data-do="unpick:${esc(id)}" aria-label="Remove ${esc(p.name)}">${esc(p.name)}${icon('close')}</button>` : ''; }).join('')}${ids.length < max ? finder(label, ids) : ''}</span>`;
+const chooser = (name, ids, max = 99, label = 'Add an officer: name or post', dept = '') => `<span class="tags choose" data-name="${name}" data-max="${max}" data-label="${label}" data-dept="${esc(dept)}"><input type="hidden" name="${name}" value="${esc(ids.join(','))}">${ids.map(id => { const p = staff(id); return p ? `<button type="button" data-do="unpick:${esc(id)}" aria-label="Remove ${esc(p.name)}">${esc(p.name)}${icon('close')}</button>` : ''; }).join('')}${ids.length < max ? finder(label, ids, '', dept) : ''}</span>`;
 const chosen = el => $('input[type=hidden]', el).value.split(',').filter(Boolean);
-const rechoose = (el, ids) => { const n = document.createElement('div'); n.innerHTML = chooser(el.dataset.name, ids, +el.dataset.max, el.dataset.label); const k = n.firstChild; el.replaceWith(k); k.dispatchEvent(new Event('change', { bubbles: true })); return k; };
+const rechoose = (el, ids) => { const n = document.createElement('div'); n.innerHTML = chooser(el.dataset.name, ids, +el.dataset.max, el.dataset.label, el.dataset.dept || ''); const k = n.firstChild; el.replaceWith(k); k.dispatchEvent(new Event('change', { bubbles: true })); return k; };
 DO.unpick = (id, el) => { const c = el.closest('.choose'); rechoose(c, chosen(c).filter(k => k !== id)); };
 
 /* ---- WhatsApp: one link for each person, nothing is sent from here ---- */
