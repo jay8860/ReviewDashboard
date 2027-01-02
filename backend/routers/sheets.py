@@ -30,6 +30,7 @@ fill_router = APIRouter()
 
 BLOCKS = ["Dhamtari", "Kurud", "Magarlod", "Nagri"]
 STEPS = {"not_started", "in_progress", "done", "stuck"}
+CHALLENGES = "Challenges"  # every sheet has this column, filled through its link
 FIGURES = ("target", "achieved", "step", "remark", "extra")
 _saving = threading.Lock()
 
@@ -73,8 +74,9 @@ def _added_columns(dept: Optional[models.Department]) -> List[str]:
     try:
         value = json.loads(dept.sheet_columns) if dept and dept.sheet_columns else []
     except ValueError:
-        return []
-    return [str(c["n"]) for c in value if isinstance(c, dict) and c.get("n") and c.get("l")] if isinstance(value, list) else []
+        value = []
+    added = [str(c["n"]) for c in value if isinstance(c, dict) and c.get("n") and c.get("l")] if isinstance(value, list) else []
+    return [CHALLENGES] + [n for n in added if n.strip().lower() != CHALLENGES.lower()]
 
 
 def log_point(db: Session, point: models.AgendaPoint, by: Optional[str] = None, via: Optional[str] = None) -> None:
